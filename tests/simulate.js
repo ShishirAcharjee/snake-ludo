@@ -3,7 +3,7 @@
 const E = require('../js/engine.js');
 const assert = require('assert');
 function rng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-const N = Number(process.argv[2]) || 300, stats = {}, fx = {}, t0 = Date.now();
+const N = Number(process.argv[2]) || 300, stats = {}, fx = {}, swords = {}, t0 = Date.now();
 for (const capture of [false, true]) for (const tokens of [1, 2, 4]) for (const n of [2, 3, 4]) {
   const turns = [], rolls = [];
   for (let g = 0; g < N; g++) {
@@ -12,7 +12,8 @@ for (const capture of [false, true]) for (const tokens of [1, 2, 4]) for (const 
     for (const c in S.cells) { const o = S.cells[c]; if (o.to) assert(!S.cells[o.to] && (o.t === 'snake' ? o.to < c : o.to > c)); if (o.t === 'boost') assert(!S.cells[+c + 3] && +c + 3 < 100); }
     for (const t in E.CELLS) assert.equal(Object.values(S.cells).filter(o => o.t === t).length, t === 'safe' && !capture ? 0 : E.CELLS[t].n, t);
     const find = t => Object.keys(S.cells).map(Number).filter(n => S.cells[n].t === t);
-    find('croc').forEach(c => assert(find('sword').filter(w => w < c && w >= c - 12).length >= 2, 'two swords before each crocodile'));
+    assert(Math.max(...find('sword')) < Math.max(...find('croc')), 'every sword has a crocodile ahead');
+    find('sword').forEach(w => { swords[w] = 1; });
     let k = 0, rolled = 0;
     while (S.phase !== 'over') {
       const a = E.bot(S, S.cur), ev = E.act(S, S.cur, a, r);
@@ -29,6 +30,7 @@ for (const capture of [false, true]) for (const tokens of [1, 2, 4]) for (const 
   stats[(capture ? 'capture, ' : '') + tokens + ' tokens, ' + n + ' players'] = { 'turns each': Math.round(q(turns, .5)), 'slowest 5%': Math.round(q(turns, .95)), 'rolls in total': q(rolls, .5) };
 }
 for (const t of ['snake', 'balloon', 'sand', 'sword', 'beat croc', 'bitten', 'hole', 'star', 'boost', 'bomb', 'capture']) assert(fx[t], 'never seen: ' + t);
+assert(Object.keys(swords).length > 70, 'swords turn up all over the board');
 console.table(stats);
 console.log('Crocodile met ' + (fx['beat croc'] + fx.bitten) + ' times, beaten with a sword ' + Math.round(100 * fx['beat croc'] / (fx['beat croc'] + fx.bitten)) + '%.');
 console.log('Simulation passed: ' + N * 18 + ' matches in ' + (Date.now() - t0) + ' ms.');

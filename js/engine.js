@@ -4,7 +4,7 @@
   'use strict';
 
   const GOAL = 100;
-  const TRIES = 3;   // rolls you get per turn while none of your tokens are out
+  const TRIES = 2;   // rolls you get per turn while none of your tokens are out
 
   // Cell 1 is bottom-left; rows run back and forth up to 100 at top-left.
   const PATH = [null];
@@ -73,12 +73,10 @@
       const n = spot(lo, hi, c => !used[c + 3]); if (!n) return null;
       put(n, { t: 'boost' }); used[n + 3] = 1;
     }
-    // Two crocodiles, each with two swords a short way before it.
-    for (const [lo, hi] of [[46, 62], [76, 94]]) {
-      const c = spot(lo, hi); if (!c) return null;
-      put(c, { t: 'croc' });
-      for (let k = 0; k < 2; k++) { const w = spot(c - 12, c - 2); if (!w) return null; put(w, { t: 'sword' }); }
-    }
+    let last = 0;
+    for (const [lo, hi] of [[46, 62], [76, 94]]) { last = spot(lo, hi); if (!last) return null; put(last, { t: 'croc' }); }
+    // Swords can be anywhere, as long as there is still a crocodile ahead to use them on.
+    for (let k = 0; k < CELLS.sword.n; k++) { const w = spot(3, last - 1); if (!w) return null; put(w, { t: 'sword' }); }
     const areas = { safe: [[12, 30], [34, 52], [56, 74], [78, 94]], star: [[5, 28], [29, 52], [53, 76], [77, 97]], sand: [[10, 38], [40, 68], [70, 96]], bomb: [[10, 36], [40, 66], [70, 97]], hole: [[36, 62], [68, 97]] };
     for (const t in areas) for (const [lo, hi] of areas[t]) {
       const n = spot(lo, hi); if (!n) return null; put(n, { t: t });
@@ -102,7 +100,8 @@
   function begin(S) { S.turn++; S.phase = 'roll'; S.die = 0; S.tries = 0; S.again = false; }
 
   const done = pl => pl.tokens.every(t => t.pos === GOAL);
-  const canMove = (t, d) => (t.pos === 0 ? d === 6 : t.pos < GOAL && (!t.stuck || d % 2 === 1));
+  // Reaching 100 takes an exact roll; anything higher is not a move.
+  const canMove = (t, d) => (t.pos === 0 ? d === 6 : t.pos < GOAL && t.pos + d <= GOAL && (!t.stuck || d % 2 === 1));
   const movable = (S, p, d) => S.players[p].tokens.map((t, i) => (canMove(t, d) ? i : -1)).filter(i => i >= 0);
   const isSafe = (S, n) => n === 1 || (!!S.cells[n] && S.cells[n].t === 'safe');
 
@@ -127,7 +126,8 @@
         G.ev.push({ e: 'again', p: p });   // still in the roll phase: try again
         return;
       }
-      say(G, me.tokens.some(t => t.stuck) ? 'Stuck! An odd number gets you out.' : 'No 6 this time.');
+      const near = me.tokens.filter(t => t.pos > 0 && t.pos < GOAL && t.pos + d > GOAL).map(t => GOAL - t.pos);
+      say(G, near.length ? 'Too high! ' + Math.max(...near) + (Math.max(...near) > 1 ? ' or less' : '') + ' needed.' : me.tokens.some(t => t.stuck) ? 'Stuck! An odd number gets you out.' : 'No 6 this time.');
       return finish(G);
     }
     // Only one real choice: play it straight away.
@@ -151,7 +151,7 @@
     }
     if (t.stuck) { t.stuck = false; G.ev.push({ e: 'free', p: p, t: i, text: me.name + ' is out of the quicksand!' }); }
     const from = t.pos;
-    t.pos = Math.min(GOAL, from + S.die);
+    t.pos = from + S.die;
     G.ev.push({ e: 'walk', p: p, t: i, from: from, to: t.pos });
     if (t.pos === GOAL) {
       G.ev.push({ e: 'home', p: p, t: i, text: me.name + ' got a token home!' });

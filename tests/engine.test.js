@@ -17,16 +17,16 @@ const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
 }
 { // only a 6 brings a token out, and it gives another roll
   const S = game(2, 4);
-  roll(S, 0, 1); assert.equal(S.players[0].tokens[0].pos, 0); assert.equal(S.cur, 0);   // three tries while nothing is out
-  roll(S, 0, 5); assert.equal(S.cur, 0); roll(S, 0, 3); assert.equal(S.cur, 1);
+  roll(S, 0, 1); assert.equal(S.players[0].tokens[0].pos, 0); assert.equal(S.cur, 0);   // two tries while nothing is out
+  roll(S, 0, 5); assert.equal(S.cur, 1);
   roll(S, 1, 6); assert.equal(S.players[1].tokens[0].pos, 1); assert.equal(S.cur, 1); assert.equal(S.phase, 'roll');
   roll(S, 1, 2); assert.equal(S.players[1].tokens[0].pos, 3); assert.equal(S.cur, 0);
 }
 { // a 6 on the last try still counts; one roll per turn once a token is out; tries reset
   const S = game(2, 2), t = S.players[0].tokens;
-  roll(S, 0, 1); roll(S, 0, 2); roll(S, 0, 6); assert.equal(t[0].pos, 1); assert.equal(S.cur, 0);
+  roll(S, 0, 1); roll(S, 0, 6); assert.equal(t[0].pos, 1); assert.equal(S.cur, 0);
   roll(S, 0, 4); assert.equal(t[0].pos, 5); assert.equal(S.cur, 1);
-  roll(S, 1, 2); roll(S, 1, 2); roll(S, 1, 2); assert.equal(S.cur, 0); assert.equal(S.tries, 0);
+  roll(S, 1, 2); roll(S, 1, 2); assert.equal(S.cur, 0); assert.equal(S.tries, 0);
   t[0].stuck = true; roll(S, 0, 4); assert.equal(S.cur, 1);   // a token in quicksand counts as out
 }
 { // snake, balloon, boost, star
@@ -66,15 +66,23 @@ const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
   const cells = Object.values(E.create([{ name: 'a' }, { name: 'b' }], { tokens: 1 }).cells);
   assert(!cells.some(c => c.t === 'safe')); assert(cells.some(c => c.t === 'sand'));
 }
-{ // the last token home wins, without needing an exact roll
-  const S = game(2, 1); S.players[0].tokens[0].pos = 97; roll(S, 0, 5); assert.deepEqual(S.ranks, [0, 1]); assert.equal(S.phase, 'over');
+{ // 100 takes an exact roll; less is a normal move, more is no move
+  const S = game(2, 2), [t, o] = S.players[0].tokens; t.pos = 97; o.pos = 100;
+  for (const d of [4, 5]) { again(S); roll(S, 0, d); assert.equal(t.pos, 97); assert.equal(S.cur, 1); }
+  again(S); roll(S, 0, 6); assert.equal(t.pos, 97); assert.equal(S.cur, 0);   // a 6 still rolls again
+  again(S); roll(S, 0, 2); assert.equal(t.pos, 99); again(S); t.pos = 97; o.pos = 50;
+  roll(S, 0, 4); assert.equal(o.pos, 54); assert.equal(t.pos, 97);   // the other token has to move
+  again(S); roll(S, 0, 3); assert.equal(S.phase, 'move'); E.act(S, 0, { a: 'move', t: 0 }); assert.equal(t.pos, 100);
+}
+{ // the last token home wins
+  const S = game(2, 1); S.players[0].tokens[0].pos = 97; roll(S, 0, 3); assert.deepEqual(S.ranks, [0, 1]); assert.equal(S.phase, 'over');
 }
 { // with more players the others play on, and finished players are passed over
   const S = game(3, 1), [a, b, c] = S.players.map(p => p.tokens[0]);
-  a.pos = 97; b.pos = 50; c.pos = 97;
+  a.pos = 94; b.pos = 50; c.pos = 97;
   roll(S, 0, 6); assert.deepEqual(S.ranks, [0]); assert.equal(S.phase, 'roll'); assert.equal(S.cur, 1);   // no extra roll once finished
   roll(S, 1, 2); assert.equal(S.cur, 2); b.pos = 97; S.cur = 1;
-  roll(S, 1, 5); assert.deepEqual(S.ranks, [0, 1, 2]); assert.equal(S.phase, 'over');
+  roll(S, 1, 3); assert.deepEqual(S.ranks, [0, 1, 2]); assert.equal(S.phase, 'over');
 }
 { // the real dice are fair: every face, and every pair of rolls in a row, is equally likely
   const S = game(2, 1), one = Array(6).fill(0), two = Array(36).fill(0), N = 360000; let last = -1;
