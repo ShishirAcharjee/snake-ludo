@@ -2,15 +2,8 @@
 (function () {
   'use strict';
   const E = self.Engine, ICONS = self.ICONS, NS = 'http://www.w3.org/2000/svg';
-  const LOOKS = [
-    { icon: 'elephant', name: 'Elephant', color: '#f04a35' },
-    { icon: 'tiger', name: 'Tiger', color: '#ffd02e' },
-    { icon: 'camel', name: 'Camel', color: '#4c9bf5' },
-    { icon: 'monkey', name: 'Monkey', color: '#58c25a' },
-    { icon: 'owl', name: 'Owl', color: '#ff8fc7' },
-    { icon: 'rooster', name: 'Rooster', color: '#ffffff' }
-  ];
-  const SKINS = [['#1f9d6b', '#ffd02e'], ['#e4572e', '#ffe9b8'], ['#2b6cc4', '#ffb52e'], ['#8a3ea8', '#ffd02e'], ['#c0304f', '#ffe9b8'], ['#157a84', '#ff9d5c']];
+  const LOOKS = [{ color: '#e5322d' }, { color: '#1668dc' }, { color: '#ffc400' }, { color: '#0c9a4b' }];
+  const SKINS = [['#2fb457', '#0d6b2c'], ['#23a9d6', '#0b5f86'], ['#ef4f4f', '#94181d'], ['#ff8a1f', '#a64700'], ['#a35be0', '#5b2391']];
   const at = n => ({ x: E.PATH[n].x * 100 + 50, y: E.PATH[n].y * 100 + 50 });
 
   function el(tag, attrs, parent) {
@@ -19,152 +12,113 @@
     if (parent) parent.appendChild(n);
     return n;
   }
-  function icon(name, size, cls) {
-    const s = el('svg', { viewBox: '0 0 512 512', width: size || 24, height: size || 24, 'aria-hidden': 'true', class: 'icon ' + (cls || '') });
-    el('path', { d: ICONS[name] || ICONS.mystery }, s);
+  function icon(name, size) {
+    const s = el('svg', { viewBox: '0 0 512 512', width: size, height: size, 'aria-hidden': 'true', class: 'icon i-' + name });
+    el('path', { d: ICONS[name] }, s);
     return s;
   }
-  const stamp = (name, x, y, size, parent, cls) => el('path', { d: ICONS[name], class: cls || 'stamp', transform: 'translate(' + (x - size / 2) + ' ' + (y - size / 2) + ') scale(' + size / 512 + ')' }, parent);
 
   class Board {
     constructor(svg) {
-      this.svg = svg; svg.setAttribute('viewBox', '-8 -8 1016 1016');
-      this.toks = {}; this.key = '';
+      this.svg = svg; svg.setAttribute('viewBox', '0 0 1000 1000');
+      this.toks = {}; this.key = ''; this.arriving = '';
       svg.addEventListener('click', e => {
-        const t = e.target.closest('[data-tok]');
-        if (t && t.classList.contains('can') && this.onToken) { const [p, i] = t.dataset.tok.split('.').map(Number); return this.onToken(p, i); }
-        const r = svg.getBoundingClientRect(), k = 1016 / r.width;
-        const x = Math.floor(((e.clientX - r.left) * k - 8) / 100), y = Math.floor(((e.clientY - r.top) * k - 8) / 100);
-        const n = E.PATH.findIndex((c, j) => j && j <= E.LAST && c.x === x && c.y === y);
-        if (this.onCell) this.onCell(n > 0 ? n : E.GOAL);
+        const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 10, y = (e.clientY - r.top) / r.height * 10;
+        const t = e.target.closest('.tok.can');
+        const n = E.PATH.findIndex(c => c && c.x === Math.floor(x) && c.y === Math.floor(y));
+        if (t && this.onToken) return this.onToken(+t.dataset.i);
+        // A tap anywhere on a movable token's cell counts too: fingers are bigger than tokens.
+        const near = Object.values(this.toks).find(g => g.classList.contains('can') && +g.dataset.pos === n);
+        if (near && this.onToken) return this.onToken(+near.dataset.i);
+        if (this.onCell && n > 0) this.onCell(n);
       });
     }
     draw(cells) {
       const key = JSON.stringify(cells);
       if (key === this.key) return;
       this.key = key; this.toks = {}; this.svg.textContent = '';
-      const base = el('g', {}, this.svg);
-      this.marks = null;
-      el('rect', { x: -4, y: -4, width: 1008, height: 1008, class: 'ground' }, base);
-      for (let n = 1; n <= E.LAST; n++) {
-        const c = E.PATH[n], x = c.x * 100, y = c.y * 100, o = cells[n], kind = o && E.CELLS[o.t] ? E.CELLS[o.t].k : o ? 'help' : '';
-        el('rect', { x: x, y: y, width: 100, height: 100, class: 'cell r' + E.ring(n) + (n % 2 ? ' odd' : '') }, base);
-        if (o) {
-          el('rect', { x: x + 9, y: y + 9, width: 82, height: 82, rx: 12, class: 'tile ' + kind + (o.t === 'fog' ? ' fogged' : '') }, base);
-          if (o.t !== 'snake') stamp(o.t, x + 50, y + 54, 58, base, 'stamp');
+      const g = el('g', {}, this.svg);
+      for (let n = 1; n <= E.GOAL; n++) {
+        const c = E.PATH[n], x = c.x * 100, y = c.y * 100, o = cells[n];
+        el('rect', { x: x, y: y, width: 100, height: 100, class: 'cell c' + (c.x + c.y * 2) % 5 }, g);
+        if (n === E.GOAL) {
+          el('rect', { x: x + 5, y: y + 5, width: 90, height: 90, rx: 14, class: 'tile goal' }, g);
+          el('text', { x: x + 50, y: y + 48, class: 'num' }, g).textContent = 100;
+          el('text', { x: x + 50, y: y + 78, class: 'word' }, g).textContent = 'HOME';
+        } else if (o && o.t !== 'snake') {
+          el('rect', { x: x + 5, y: y + 5, width: 90, height: 90, rx: 14, class: 'tile' }, g);
+          el('path', { d: ICONS[o.t], class: 'i-' + o.t, transform: 'translate(' + (x + 22) + ' ' + (y + 31) + ') scale(.111)' }, g);
+          el('text', { x: x + 14, y: y + 32, class: 'num small' }, g).textContent = n;
+        } else {
+          el('text', o ? { x: x + 8, y: y + 28, class: 'num small' } : { x: x + 50, y: y + (n === 1 ? 54 : 65), class: 'num' }, g).textContent = n;
+          if (n === 1) el('text', { x: x + 50, y: y + 82, class: 'word' }, g).textContent = 'START';
         }
-        if (n === 1) { stamp('egg', x + 50, y + 52, 56, base, 'inkstamp'); }
-        el('text', { x: x + 14, y: y + 29, class: 'num' + (o ? ' on' : '') }, base).textContent = n;
       }
-      // Walls between neighbouring coils, so the way round is obvious.
-      const idx = {}; for (let n = 1; n <= E.LAST; n++) idx[E.PATH[n].x + ',' + E.PATH[n].y] = n;
-      let walls = '';
-      for (let n = 1; n <= E.LAST; n++) {
-        const c = E.PATH[n];
-        [[1, 0], [0, 1]].forEach(d => {
-          const m = idx[(c.x + d[0]) + ',' + (c.y + d[1])] || (c.x + d[0] < 10 && c.y + d[1] < 10 ? 97 : 0);
-          if (m && Math.abs(m - n) !== 1) walls += d[0] ? 'M' + (c.x + 1) * 100 + ' ' + c.y * 100 + 'v100' : 'M' + c.x * 100 + ' ' + (c.y + 1) * 100 + 'h100';
-        });
-      }
-      [[4, 4, 'h200'], [4, 4, 'v100'], [6, 4, 'v200'], [4, 6, 'h200']].forEach(w => { walls += 'M' + w[0] * 100 + ' ' + w[1] * 100 + w[2]; });
-      el('path', { d: walls, class: 'wall' }, base);
-      // Little arrows where the track turns.
-      for (let n = 2; n <= E.LAST; n++) if (n === E.LAST || E.PATH[n].d !== E.PATH[n - 1].d) {
-        const c = at(n), d = n === E.LAST ? 0 : E.PATH[n].d, r = [0, -90, 180, 90][d];
-        const e = [[50, 0], [0, -50], [-50, 0], [0, 50]][d];
-        el('path', { d: 'M-9 -11L11 0L-9 11Z', class: 'turn', transform: 'translate(' + (c.x + e[0]) + ' ' + (c.y + e[1]) + ') rotate(' + r + ')' }, base);
-      }
-      // The palace
-      const g = el('g', { class: 'palace' }, base);
-      el('rect', { x: 403, y: 403, width: 194, height: 194 }, g);
-      for (let i = 0; i < 16; i++) el('path', { d: 'M500 500L' + (500 + 97 * Math.cos(i * Math.PI / 8)) + ' ' + (500 + 97 * Math.sin(i * Math.PI / 8)) + 'L' + (500 + 97 * Math.cos((i + .5) * Math.PI / 8)) + ' ' + (500 + 97 * Math.sin((i + .5) * Math.PI / 8)) + 'Z', class: 'ray' }, g);
-      stamp('palace', 500, 492, 120, g, 'inkstamp');
-      el('text', { x: 500, y: 587, class: 'home' }, g).textContent = 'HOME';
       const over = el('g', { class: 'over' }, this.svg);
       const nums = Object.keys(cells).map(Number);
-      nums.filter(n => cells[n].t === 'balloon' || cells[n].t === 'ship').forEach(n => this.rope(over, n, cells[n].to, cells[n].t));
+      nums.filter(n => cells[n].t === 'balloon').forEach(n => this.rope(over, n, cells[n].to));
       nums.filter(n => cells[n].t === 'snake').forEach((n, i) => this.snake(over, n, cells[n].to, SKINS[i % SKINS.length]));
-      this.flagLayer = el('g', {}, this.svg);
-      this.tokLayer = el('g', {}, this.svg);
+      this.layer = el('g', {}, this.svg);
     }
-    rope(g, a, b, t) {
-      const p = at(a), q = at(b), dx = q.x - p.x, dy = q.y - p.y, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, bend = Math.min(60, L * .22);
-      const cx = (p.x + q.x) / 2 + nx * bend, cy = (p.y + q.y) / 2 + ny * bend;
-      const s = 44 / Math.hypot(cx - p.x, cy - p.y), x0 = p.x + (cx - p.x) * s, y0 = p.y + (cy - p.y) * s;
-      const e = 12 / Math.hypot(cx - q.x, cy - q.y), x1 = q.x + (cx - q.x) * e, y1 = q.y + (cy - q.y) * e;
-      const d = 'M' + x0 + ' ' + y0 + 'Q' + cx + ' ' + cy + ' ' + x1 + ' ' + y1;
-      el('path', { d: d, class: 'rope under' }, g); el('path', { d: d, class: 'rope ' + t }, g);
-      if (t === 'balloon') el('circle', { cx: q.x, cy: q.y, r: 13, class: 'landing' }, g);
+    rope(g, a, b) {
+      const p = at(a), q = at(b), L = Math.hypot(q.x - p.x, q.y - p.y), f = 46 / L, e = 44 / L;
+      const d = 'M' + (p.x + (q.x - p.x) * f) + ' ' + (p.y + (q.y - p.y) * f) + 'L' + (q.x - (q.x - p.x) * e) + ' ' + (q.y - (q.y - p.y) * e);
+      el('path', { d: d, class: 'rope under' }, g); el('path', { d: d, class: 'rope' }, g);
+      el('path', { d: 'M-15 13L0 -15L15 13Z', class: 'tip', transform: 'translate(' + (q.x - (q.x - p.x) * e) + ' ' + (q.y - (q.y - p.y) * e) + ') rotate(' + (Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI + 90) + ')' }, g);
     }
     snake(g, head, tail, skin) {
-      const a = at(head), b = at(tail), dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
-      const waves = Math.max(1, Math.round(L / 150)), N = 40, pts = [];
+      const a = at(head), q = at(tail), cut = 1 - 36 / Math.hypot(q.x - a.x, q.y - a.y), dx = (q.x - a.x) * cut, dy = (q.y - a.y) * cut, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+      const waves = Math.max(1, Math.round(L / 190)), N = 48, pts = [];
       for (let i = 0; i <= N; i++) {
-        const f = i / N, w = Math.sin(f * waves * 2 * Math.PI) * 24 * Math.min(1, f * 5) * Math.min(1, (1 - f) * 3);
+        const f = i / N, w = Math.sin(f * waves * 2 * Math.PI) * 28 * Math.min(1, f * 6) * Math.min(1, (1 - f) * 4);
         pts.push([a.x + dx * f - uy * w, a.y + dy * f + ux * w]);
       }
-      const d = 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L');
-      const s = el('g', { class: 'snake' }, g);
-      el('path', { d: d, class: 'sk-out' }, s);
-      el('path', { d: d, class: 'sk-body', stroke: skin[0] }, s);
-      el('path', { d: d, class: 'sk-mark', stroke: skin[1] }, s);
-      const ang = Math.atan2(a.y - pts[3][1], a.x - pts[3][0]) * 180 / Math.PI;
-      const h = el('g', { transform: 'translate(' + a.x + ' ' + a.y + ') rotate(' + ang + ')' }, s);
-      el('path', { d: 'M24 0h15l8 -7M39 0l8 7', class: 'tongue' }, h);
-      el('path', { d: 'M-24 -11C-14 -27 14 -25 25 -9C30 -3 30 3 25 9C14 25 -14 27 -24 11Z', fill: skin[0], class: 'sk-head' }, h);
-      [-1, 1].forEach(k => { el('circle', { cx: 6, cy: 10 * k, r: 6.5, class: 'eye' }, h); el('circle', { cx: 8, cy: 10 * k, r: 3, class: 'pupil' }, h); });
+      // A body that tapers towards the tail.
+      const side = k => pts.map((p, i) => {
+        const q = pts[Math.min(N, i + 1)], r = pts[Math.max(0, i - 1)], tx = q[0] - r[0], ty = q[1] - r[1], l = Math.hypot(tx, ty) || 1, w = 15 * Math.pow(1 - i / N, .45) + 1.5;
+        return (p[0] - ty / l * w * k).toFixed(1) + ' ' + (p[1] + tx / l * w * k).toFixed(1);
+      });
+      const s = el('g', {}, g);
+      el('path', { d: 'M' + side(1).concat(side(-1).reverse()).join('L') + 'Z', class: 'sk', fill: skin[0], stroke: skin[1] }, s);
+      el('path', { d: 'M' + pts.slice(3, N - 6).map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L'), class: 'spots' }, s);
+      const h = el('g', { transform: 'translate(' + a.x + ' ' + a.y + ') rotate(' + Math.atan2(a.y - pts[3][1], a.x - pts[3][0]) * 180 / Math.PI + ')' }, s);
+      el('path', { d: 'M28 0h14l8 -7M42 0l8 7', class: 'tongue' }, h);
+      el('path', { d: 'M-24 -13C-12 -31 18 -29 29 -11C34 -4 34 4 29 11C18 29 -12 31 -24 13Z', class: 'sk', fill: skin[0], stroke: skin[1] }, h);
+      [-1, 1].forEach(k => { el('circle', { cx: 6, cy: 12 * k, r: 9, fill: '#fff' }, h); el('circle', { cx: 9, cy: 12 * k, r: 4.5, fill: '#14221d' }, h); });
     }
-    // Put every token where the state says. opts.can: list of "p.t" that may be tapped.
+    // Put every token where the state says. can: indexes of the current player's tokens that may be tapped.
     place(S, can) {
       this.draw(S.cells);
-      const stacks = {}, live = {};
-      S.players.forEach((pl, p) => pl.tokens.forEach((t, i) => { if (t.pos > 0) (stacks[t.pos] = stacks[t.pos] || []).push([p, i]); }));
-      this.flagLayer.textContent = '';
+      const stacks = {}, live = {}, out = (t, id) => t.pos > 0 && (t.pos < E.GOAL || id === this.arriving);
+      S.players.forEach((pl, p) => pl.tokens.forEach((t, i) => { if (out(t, p + '.' + i)) (stacks[t.pos] = stacks[t.pos] || []).push(p + '.' + i); }));
       S.players.forEach((pl, p) => pl.tokens.forEach((t, i) => {
-        if (t.flag && t.pos <= E.LAST) {
-          const c = at(t.flag), k = p * 13 - 30;
-          el('path', { d: 'M' + (c.x + k) + ' ' + (c.y + 46) + 'v-30l20 8l-20 8', class: 'pennant', fill: LOOKS[pl.look].color }, this.flagLayer);
-        }
-        const id = p + '.' + i;
-        let g = this.toks[id];
-        if (t.pos < 1) { if (g) { g.remove(); delete this.toks[id]; } return; }
+        const id = p + '.' + i; let g = this.toks[id];
+        if (!out(t, id)) return;
         live[id] = 1;
-        const st = stacks[t.pos], n = st.length, j = st.findIndex(s => s[0] === p && s[1] === i), c = at(t.pos);
+        const st = stacks[t.pos], n = st.length, j = st.indexOf(id), c = at(t.pos);
         let x = c.x, y = c.y, k = 1;
-        if (t.pos === E.GOAL) { k = .62; x = 430 + (j % 5) * 35; y = 430 + Math.floor(j / 5) * 34; if (y > 470) y += 0; }
-        else if (n > 1) { k = n > 4 ? .5 : .68; const a = j / n * 2 * Math.PI - Math.PI / 2 - (n === 2 ? Math.PI / 4 : 0), r = n > 4 ? 30 : 23; x += Math.cos(a) * r; y += Math.sin(a) * r; }
-        if (!g) { g = this.toks[id] = this.token(pl, p, i, S.players[p].tokens.length); g.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(.2)'; this.tokLayer.appendChild(g); g.getBoundingClientRect(); }
+        if (n > 1) { k = n > 4 ? .48 : n > 2 ? .6 : .72; const a = j / n * 2 * Math.PI - Math.PI / 2 - (n === 2 ? Math.PI / 4 : 0), r = n > 4 ? 31 : 25; x += Math.cos(a) * r; y += Math.sin(a) * r; }
+        if (!g) { g = this.toks[id] = this.token(pl, id, i); g.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(.1)'; this.layer.appendChild(g); g.getBoundingClientRect(); }
         g.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + k + ')';
-        const cl = g.classList;
-        cl.toggle('can', !!can && can.indexOf(id) >= 0);
-        cl.toggle('cur', S.cur === p); cl.toggle('shielded', !!t.shield); cl.toggle('dbl', !!t.dbl); cl.toggle('caged', !!(t.trap && t.trap.k === 'jail'));
-        const badge = t.bomb ? 'bomb' : t.trap ? t.trap.k : t.dbl ? 'double' : '';
-        const mark = badge + (t.bomb || '');
-        if (g.dataset.badge !== mark) {
-          g.dataset.badge = mark; const b = g.querySelector('.badge'); b.textContent = '';
-          if (badge) {
-            el('circle', { cx: 28, cy: -28, r: 21, class: 'bdg ' + badge }, b);
-            stamp(badge === 'strand' ? 'island' : badge, 28, -28, 27, b, 'stamp');
-          }
-        }
+        g.dataset.pos = t.pos;
+        g.classList.toggle('can', S.cur === p && !!can && can.indexOf(i) >= 0);
+        g.classList.toggle('jailed', !!t.jail);
       }));
       for (const id in this.toks) if (!live[id]) { this.toks[id].remove(); delete this.toks[id]; }
+      if (can && can.length) Object.values(this.toks).forEach(g => { if (g.classList.contains('can')) this.layer.appendChild(g); });
     }
-    token(pl, p, i, many) {
-      const L = LOOKS[pl.look], g = el('g', { class: 'tok', 'data-tok': p + '.' + i });
-      const b = el('g', { class: 'bob' }, g);
-      el('circle', { r: 49, class: 'pulse' }, b);
-      el('circle', { cy: 5, r: 38, class: 'shade' }, b);
-      el('circle', { r: 45, class: 'ward' }, b);
-      el('circle', { r: 38, class: 'rim' }, b);
-      el('circle', { r: 31, class: 'disc', fill: L.color }, b);
-      stamp(L.icon, 0, many > 1 ? -3 : 0, 44, b, 'inkstamp');
-      if (many > 1) { el('circle', { cx: 0, cy: 31, r: 13, class: 'pipbg' }, b); el('text', { x: 0, y: 38, class: 'pip' }, b).textContent = i + 1; }
-      el('g', { class: 'badge' }, b);
+    token(pl, id, i) {
+      const g = el('g', { class: 'tok', 'data-i': i }), b = el('g', { class: 'bob' }, g);
+      el('circle', { r: 42, class: 'pulse' }, b);
+      el('ellipse', { cy: 7, rx: 35, ry: 35, class: 'shade' }, b);
+      el('circle', { r: 35, class: 'rim' }, b);
+      el('circle', { r: 28, fill: LOOKS[pl.look].color }, b);
+      el('text', { y: 13, class: 'ini' + (pl.look === 2 ? ' dark' : '') }, b).textContent = Array.from(pl.name)[0].toUpperCase();
+      el('path', { d: 'M-18 -31V31M-6 -35V35M6 -35V35M18 -31V31', class: 'bars' }, b);
       return g;
     }
     speed(ms) { this.svg.style.setProperty('--fly', ms + 'ms'); }
-    hop(p, i) { const g = this.toks[p + '.' + i]; if (g) { this.tokLayer.appendChild(g); const b = g.firstChild; b.classList.remove('hop'); b.getBoundingClientRect(); b.classList.add('hop'); } }
+    hop(p, i) { const g = this.toks[p + '.' + i]; if (g) { this.layer.appendChild(g); const b = g.firstChild; b.classList.remove('hop'); b.getBoundingClientRect(); b.classList.add('hop'); } }
   }
   self.BoardView = { Board, LOOKS, icon };
 })();

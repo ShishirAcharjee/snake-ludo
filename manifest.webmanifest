@@ -1,0 +1,14 @@
+{
+  "name": "Snake Ludo",
+  "short_name": "Snake Ludo",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#eef5f1",
+  "theme_color": "#eef5f1",
+  "icons": [
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
