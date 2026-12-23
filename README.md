@@ -4,7 +4,7 @@
 
 An online board game for 2 to 4 players. One player creates a room and shares the 5-character code; everyone else joins with it. No accounts and no server to run.
 
-Roll a 6 to bring a token out, then race from 1 to 100. Snakes, jails, bombs and black holes slow you down; balloons, lucky stars and speed boosts help. First to get every token home wins. Every game gets a new board.
+Roll a 6 to bring a token out, then race from 1 to 100. Snakes, jails, bombs and black holes slow you down; balloons, lucky stars and speed boosts help. First to get every token home wins, and the others play on for 2nd and 3rd place. Every game gets a new board.
 
 ## Put it online with GitHub Pages
 
@@ -34,7 +34,7 @@ Plain HTML, CSS and JavaScript with no build step.
 
 Browsers find each other through the free public [PeerJS](https://peerjs.com) service and then talk directly over WebRTC. Some strict office or school networks block this. To use your own PeerJS server, edit `js/config.js`.
 
-The host's browser rolls the dice for everyone, so play with people you trust.
+The host's browser rolls the dice for everyone, using its cryptographic random generator. A determined host could still tamper with their own copy, so play with people you trust.
 
 After changing the rules in `js/engine.js`, run the checks:
 
@@ -42,7 +42,7 @@ After changing the rules in `js/engine.js`, run the checks:
 node tests/engine.test.js && node tests/simulate.js
 ```
 
-When you change a script or the stylesheet, raise the `?v=3` number in `index.html` so players' browsers load the new version.
+When you change a script or the stylesheet, raise the `?v=4` number in `index.html` so players' browsers load the new version.
 
 ## Credits
 

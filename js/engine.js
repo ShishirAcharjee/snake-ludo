@@ -25,6 +25,9 @@
     bomb:    { n: 3, name: 'Bomb', rule: 'Boom! You miss your next turn.' }
   };
 
+  // Cryptographic random numbers, so nobody can predict or influence a roll.
+  const box = new Uint32Array(1);
+  const random = () => root.crypto.getRandomValues(box)[0] / 4294967296;
   const int = (r, a, b) => a + Math.floor(r() * (b - a + 1));
   const pick = (r, a) => a[Math.floor(r() * a.length)];
 
@@ -76,11 +79,11 @@
 
   /* ---------- game ---------- */
   function create(players, opts, rng) {
-    rng = rng || Math.random;
+    rng = rng || random;
     const S = {
       opts: { tokens: opts.tokens, capture: !!opts.capture }, cells: makeBoard(rng),
       players: players.map(p => ({ name: p.name, look: p.look, skip: false, tokens: Array.from({ length: opts.tokens }, () => ({ pos: 0, jail: false })) })),
-      cur: int(rng, 0, players.length - 1), turn: 0, phase: 'roll', die: 0, again: false, winner: -1
+      cur: int(rng, 0, players.length - 1), turn: 0, phase: 'roll', die: 0, again: false, ranks: []
     };
     // Safe zones only mean something when tokens can be captured.
     if (!S.opts.capture) for (const n in S.cells) if (S.cells[n].t === 'safe') delete S.cells[n];
@@ -89,6 +92,7 @@
   }
   function begin(S) { S.turn++; S.phase = 'roll'; S.die = 0; S.again = false; }
 
+  const done = pl => pl.tokens.every(t => t.pos === GOAL);
   const canMove = (t, d) => (t.pos === 0 ? d === 6 : t.pos < GOAL && (!t.jail || d === 1));
   const movable = (S, p, d) => S.players[p].tokens.map((t, i) => (canMove(t, d) ? i : -1)).filter(i => i >= 0);
   const isSafe = (S, n) => n === 1 || (!!S.cells[n] && S.cells[n].t === 'safe');
@@ -96,7 +100,7 @@
   // Returns a list of events for the screens to play, or null if the action is not allowed.
   function act(S, p, a, rng) {
     if (!a || S.phase === 'over' || p !== S.cur) return null;
-    const G = { S: S, rng: rng || Math.random, ev: [] };
+    const G = { S: S, rng: rng || random, ev: [] };
     if (a.a === 'roll' && S.phase === 'roll') roll(G);
     else if (a.a === 'move' && S.phase === 'move' && movable(S, p, S.die).indexOf(a.t) >= 0) move(G, a.t);
     else return null;
@@ -132,7 +136,13 @@
     G.ev.push({ e: 'walk', p: p, t: i, from: from, to: t.pos });
     if (t.pos === GOAL) {
       G.ev.push({ e: 'home', p: p, t: i, text: me.name + ' got a token home!' });
-      if (me.tokens.every(x => x.pos === GOAL)) { S.phase = 'over'; S.winner = p; G.ev.push({ e: 'win', p: p }); return; }
+      if (done(me)) {
+        S.ranks.push(p); S.again = false;
+        G.ev.push({ e: 'finish', p: p, place: S.ranks.length });
+        const left = S.players.map((x, k) => k).filter(k => !done(S.players[k]));
+        // Everyone else plays on; the game ends when only one player is still out there.
+        if (left.length === 1) { S.ranks.push(left[0]); S.phase = 'over'; G.ev.push({ e: 'over' }); return; }
+      }
       return finish(G);
     }
     const c = S.cells[t.pos];
@@ -165,6 +175,7 @@
     for (;;) {
       S.cur = (S.cur + 1) % S.players.length;
       const pl = S.players[S.cur];
+      if (done(pl)) continue;
       if (!pl.skip) break;
       pl.skip = false; say(G, pl.name + ' misses a turn.');
     }
@@ -188,8 +199,6 @@
     if (S.phase !== 'move') return { a: 'roll' };
     return { a: 'move', t: movable(S, p, S.die).sort((a, b) => rate(S, p, b) - rate(S, p, a))[0] };
   }
-  const score = pl => pl.tokens.reduce((s, t) => s + t.pos, 0);
-
-  const API = { GOAL, PATH, CELLS, create, act, bot, movable, isSafe, score };
+  const API = { GOAL, PATH, CELLS, create, act, bot, movable, isSafe, random };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Engine = API;
-})(typeof self !== 'undefined' ? self : this);
+})(typeof self !== 'undefined' ? self : globalThis);

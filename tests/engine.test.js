@@ -52,7 +52,25 @@ const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
   assert(!cells.some(c => c.t === 'safe')); assert(cells.some(c => c.t === 'jail'));
 }
 { // the last token home wins, without needing an exact roll
-  const S = game(2, 1); S.players[0].tokens[0].pos = 97; roll(S, 0, 5); assert.equal(S.winner, 0); assert.equal(S.phase, 'over');
+  const S = game(2, 1); S.players[0].tokens[0].pos = 97; roll(S, 0, 5); assert.deepEqual(S.ranks, [0, 1]); assert.equal(S.phase, 'over');
+}
+{ // with more players the others play on, and finished players are passed over
+  const S = game(3, 1), [a, b, c] = S.players.map(p => p.tokens[0]);
+  a.pos = 97; b.pos = 50; c.pos = 97;
+  roll(S, 0, 6); assert.deepEqual(S.ranks, [0]); assert.equal(S.phase, 'roll'); assert.equal(S.cur, 1);   // no extra roll once finished
+  roll(S, 1, 2); assert.equal(S.cur, 2); b.pos = 97; S.cur = 1;
+  roll(S, 1, 5); assert.deepEqual(S.ranks, [0, 1, 2]); assert.equal(S.phase, 'over');
+}
+{ // the real dice are fair: every face, and every pair of rolls in a row, is equally likely
+  const S = game(2, 1), one = Array(6).fill(0), two = Array(36).fill(0), N = 360000; let last = -1;
+  for (let i = 0; i < N; i++) {
+    again(S); S.players[0].tokens[0].pos = 0; const d = E.act(S, 0, { a: 'roll' })[0].d - 1;
+    one[d]++; if (last >= 0) two[last * 6 + d]++; last = d;
+  }
+  const chi = (c, n) => c.reduce((s, x) => s + (x - n / c.length) ** 2 / (n / c.length), 0);
+  // Limits a fair dice stays under all but about once in 100,000 runs.
+  assert(chi(one, N) < 31, one.join()); assert(chi(two, N - 1) < 87, two.join());
+  console.log('Dice over ' + N + ' rolls: ' + one.map((n, i) => (i + 1) + ' ' + (100 * n / N).toFixed(2) + '%').join(', '));
 }
 { // bad input from the network is refused, never thrown on
   const S = game(2, 4);

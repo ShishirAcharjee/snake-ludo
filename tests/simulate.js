@@ -19,6 +19,8 @@ for (const capture of [false, true]) for (const tokens of [1, 2, 4]) for (const 
       S.players.forEach(p => p.tokens.forEach(t => assert(Number.isInteger(t.pos) && t.pos >= 0 && t.pos <= 100 && (!t.jail || S.cells[t.pos].t === 'jail'))));
       assert(++k < 20000, 'match never ends');
     }
+    assert.deepEqual(S.ranks.slice().sort(), S.players.map((p, i) => i));
+    assert.equal(S.players.filter(p => p.tokens.every(t => t.pos === E.GOAL)).length, n - 1);
     turns.push(S.turn / n); rolls.push(rolled);
   }
   const q = (a, p) => a.sort((x, y) => x - y)[Math.floor(a.length * p)];

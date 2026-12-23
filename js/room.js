@@ -24,7 +24,7 @@
     constructor(ui, name, saved) {
       this.ui = ui; this.isHost = true; this.timer = 0; this.tries = 0; this.closed = false; this.conns = new Set();
       if (saved) {
-        this.code = saved.code; this.opts = saved.opts; this.S = saved.S; this.seats = saved.seats;
+        this.code = saved.code; this.opts = saved.opts; this.S = saved.S; if (this.S && !this.S.ranks) this.S.ranks = []; this.seats = saved.seats;
         this.seats.forEach(s => { if (s.kind === 'remote') { s.online = false; s.offAt = Date.now(); } });
       } else {
         this.code = random(CODE_LEN, ALPHABET); this.opts = { tokens: 4, capture: false }; this.S = null;

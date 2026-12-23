@@ -187,6 +187,7 @@
     if (room) room.idle();
   }
   const FLY = { slide: 900, float: 1000, dash: 400, warp: 600 };
+  const PLACE = ['', '1st', '2nd', '3rd', '4th'];
   const GOOD = { balloon: 1, star: 1, boost: 1 };
   async function show1(e, me) {
     const P = e.p != null ? V.players[e.p] : null, T = P && e.t != null ? P.tokens[e.t] : null;
@@ -209,12 +210,14 @@
       case 'lock': T.jail = true; board.place(V); break;
       case 'free': T.jail = false; board.place(V); tell(e.text); await wait(600); break;
       case 'turn': V.cur = e.p; drawPlayers(); if (mine(e.p)) SFX.turn(); break;
-      case 'win': SFX.win(); break;
+      case 'finish':
+        SFX.win(); V.ranks = (V.ranks || []).concat(e.p); drawPlayers(); tell(P.name + ' finishes ' + PLACE[e.place] + '!');
+        await label(PLACE[e.place] + ' place!', face(P, 'big'), P.name, 2200); break;
     }
   }
   async function label(title, pic, text, ms) {
     const l = $('label'), me = run; l.hidden = true; l.getBoundingClientRect(); l.textContent = '';
-    l.append(icon(pic, 52), h('div', {}, h('strong', { lang: 'bn' }, title), h('span', { lang: 'bn' }, text)));
+    l.append(typeof pic === 'string' ? icon(pic, 52) : pic, h('div', {}, h('strong', { lang: 'bn' }, title), h('span', { lang: 'bn' }, text)));
     l.hidden = false; await wait(ms); if (me === run) l.hidden = true;
   }
 
@@ -228,8 +231,9 @@
     V.players.forEach((p, i) => {
       const s = lobby && lobby.seats[i], off = !!s && !s.online, pips = h('span', { className: 'pips' });
       const home = p.tokens.filter(t => t.pos === E.GOAL).length;
-      if (off) pips.append('away'); else p.tokens.slice().sort((a, b) => b.pos - a.pos).forEach(t => pips.append(h('i', { className: t.pos === E.GOAL ? 'home' : t.pos ? 'out' : '' })));
-      ul.append(h('li', { className: (i === V.cur ? 'now' : '') + (off ? ' off' : ''), style: '--c:' + color(i), 'aria-label': p.name + ', ' + home + ' of ' + p.tokens.length + ' home' + (off ? ', away' : '') },
+      const rank = (V.ranks || []).indexOf(i);
+      if (rank >= 0) pips.append(h('strong', {}, PLACE[rank + 1])); else if (off) pips.append('away'); else p.tokens.slice().sort((a, b) => b.pos - a.pos).forEach(t => pips.append(h('i', { className: t.pos === E.GOAL ? 'home' : t.pos ? 'out' : '' })));
+      ul.append(h('li', { className: (i === V.cur ? 'now' : '') + (off ? ' off' : ''), style: '--c:' + color(i), 'aria-label': p.name + ', ' + home + ' of ' + p.tokens.length + ' home' + (rank >= 0 ? ', finished ' + PLACE[rank + 1] : '') + (off ? ', away' : '') },
         h('b', {}, s && mine(i) && s.kind !== 'local' ? 'You' : p.name), pips));
     });
   }
@@ -274,10 +278,9 @@
   }
 
   function drawOver() {
-    const d = $('over'), box = d.firstElementChild, W = V.players[V.winner]; box.textContent = '';
-    const order = V.players.map((p, i) => i).sort((a, b) => (b === V.winner) - (a === V.winner) || E.score(V.players[b]) - E.score(V.players[a]));
-    const ol = h('ul'); order.forEach(i => { const p = V.players[i], n = p.tokens.filter(t => t.pos === E.GOAL).length; ol.append(h('li', {}, face(p), p.name, h('span', {}, n + ' of ' + p.tokens.length + ' home'))); });
-    box.append(face(W, 'big'), h('h2', {}, mine(V.winner) && lobby.mine.length === 1 ? 'You win!' : W.name + ' wins!'), ol,
+    const d = $('over'), box = d.firstElementChild, win = V.ranks[0], W = V.players[win]; box.textContent = '';
+    const ol = h('ul'); V.ranks.forEach((i, k) => { const p = V.players[i]; ol.append(h('li', {}, face(p), p.name, h('span', {}, PLACE[k + 1]))); });
+    box.append(face(W, 'big'), h('h2', {}, mine(win) && lobby.mine.length === 1 ? 'You win!' : W.name + ' wins!'), ol,
       room && room.isHost ? h('button', { type: 'button', className: 'btn main', onclick: () => { d.close(); room.again(); } }, 'Play again') : h('p', { className: 'msg' }, 'Waiting for the host to play again…'),
       h('button', { type: 'button', className: 'link', onclick: () => leave() }, 'Leave room'));
     if (!d.open) d.showModal();
