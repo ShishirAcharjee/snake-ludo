@@ -20,7 +20,9 @@
   const BN = {
     snake: ['সাপ', 'সাপের মুখে পড়লে লেজের ঘরে নেমে যাবে।'],
     balloon: ['বেলুন', 'বেলুনে চড়ে তীর চিহ্নের ঘরে উঠে যাবে।'],
-    jail: ['জেল', 'জেলে আটকে যাবে। ডাইসে ১ উঠলে তবেই ছাড়া পাবে।'],
+    croc: ['কুমির', 'কুমির কামড় দিয়ে অনেক পেছনের ঘরে পাঠিয়ে দেবে। তলোয়ার থাকলে বেঁচে যাবে।'],
+    sword: ['তলোয়ার', 'একটি তলোয়ার পাবে। এটি একবার কুমিরের হাত থেকে বাঁচাবে।'],
+    sand: ['চোরাবালি', 'চোরাবালিতে আটকে যাবে। বিজোড় সংখ্যা (১, ৩ বা ৫) উঠলে তবেই ছাড়া পাবে।'],
     hole: ['ব্ল্যাক হোল', 'পেছনের যেকোনো একটি ঘরে টেনে নিয়ে যাবে।'],
     star: ['লাকি স্টার', 'আরও একবার ডাইস চালার সুযোগ পাবে।'],
     boost: ['স্পিড বুস্ট', 'এক লাফে আরও ৩ ঘর এগিয়ে যাবে।'],
@@ -41,6 +43,8 @@
     step: () => tone(420, 0, .06), roll: () => { for (let i = 0; i < 5; i++) tone(180 + Math.random() * 160, i * .08, .05, 'square', .05); },
     good: () => [523, 659, 784].forEach((f, i) => tone(f, i * .08, .2)), bad: () => tone(330, 0, .5, 'sawtooth', .08, 80),
     turn: () => [660, 880].forEach((f, i) => tone(f, i * .1, .14)),
+    slash: () => { tone(200, .5, .3, 'sawtooth', .06, 90); tone(1800, 1.25, .18, 'sawtooth', .08, 500); [523, 784, 1047].forEach((f, i) => tone(f, 1.7 + i * .1, .2)); },
+    bite: () => { tone(200, .3, .4, 'sawtooth', .06, 90); tone(120, .95, .2, 'square', .12, 60); tone(700, 1.15, .7, 'sine', .12, 150); },
     win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * .13, .28))
   };
   addEventListener('pointerdown', () => { const A = self.AudioContext || self.webkitAudioContext; if (!audio && A) audio = new A(); if (audio && audio.state === 'suspended') audio.resume(); }, { passive: true });
@@ -186,9 +190,9 @@
     if (V.phase === 'over') drawOver();
     if (room) room.idle();
   }
-  const FLY = { slide: 900, float: 1000, dash: 400, warp: 600 };
+  const FLY = { slide: 900, float: 1000, dash: 400, warp: 600, throw: 900 };
   const PLACE = ['', '1st', '2nd', '3rd', '4th'];
-  const GOOD = { balloon: 1, star: 1, boost: 1 };
+  const GOOD = { sword: 1, balloon: 1, star: 1, boost: 1 };
   async function show1(e, me) {
     const P = e.p != null ? V.players[e.p] : null, T = P && e.t != null ? P.tokens[e.t] : null;
     const tell = (a, b) => { $('status').textContent = a; $('sub').textContent = b || ''; };
@@ -204,19 +208,28 @@
       case 'out': T.pos = 1; board.speed(300); board.place(V); SFX.good(); drawPlayers(); tell(P.name + ' brings a token out!'); await wait(550); break;
       case 'fly': { const ms = calmMotion ? 60 : FLY[e.how]; board.speed(ms); T.pos = e.to; board.place(V); await wait(ms + 120); break; }
       case 'card': SFX[GOOD[e.type] ? 'good' : 'bad'](); tell(P.name + ': ' + E.CELLS[e.type].name, e.text); await label(BN[e.type][0], e.type, BN[e.type][1], 2100); break;
-      case 'capture': SFX.bad(); T.pos = 0; T.jail = false; board.place(V); drawPlayers(); tell(e.text, 'Back to the start.'); await wait(1400); break;
+      case 'capture': SFX.bad(); T.pos = 0; T.stuck = T.sword = false; board.place(V); drawPlayers(); tell(e.text, 'Back to the start.'); await wait(1400); break;
       case 'home': SFX.good(); drawPlayers(); tell(e.text); await wait(900); board.arriving = ''; board.place(V); break;
       case 'say': tell(e.text); await wait(1000); break;
-      case 'lock': T.jail = true; board.place(V); break;
-      case 'free': T.jail = false; board.place(V); tell(e.text); await wait(600); break;
+      case 'stick': T.stuck = true; board.place(V); break;
+      case 'arm': T.sword = true; board.place(V); break;
+      case 'fight': {
+        tell(P.name + (e.win ? ' beats the crocodile!' : ' is bitten!'), e.win ? 'The sword is used up.' : 'Thrown back to ' + e.to + '.');
+        SFX[e.win ? 'slash' : 'bite']();
+        await label(BN.croc[0], self.CrocScene(e.win, LOOKS[P.look].color, Array.from(P.name)[0].toUpperCase(), P.look === 2), e.win ? 'তলোয়ার দিয়ে কুমিরকে হারিয়ে বেঁচে গেলে!' : 'কুমির কামড় দিয়ে অনেক পেছনে ছুড়ে ফেলল!', e.win ? 3000 : 2600, 'scene');
+        if (me !== run) return;
+        if (e.win) { T.sword = false; board.place(V); }
+        break;
+      }
+      case 'free': T.stuck = false; board.place(V); tell(e.text); await wait(600); break;
       case 'turn': V.cur = e.p; drawPlayers(); if (mine(e.p)) SFX.turn(); break;
       case 'finish':
         SFX.win(); V.ranks = (V.ranks || []).concat(e.p); drawPlayers(); tell(P.name + ' finishes ' + PLACE[e.place] + '!');
         await label(PLACE[e.place] + ' place!', face(P, 'big'), P.name, 2200); break;
     }
   }
-  async function label(title, pic, text, ms) {
-    const l = $('label'), me = run; l.hidden = true; l.getBoundingClientRect(); l.textContent = '';
+  async function label(title, pic, text, ms, cls) {
+    const l = $('label'), me = run; l.hidden = true; l.getBoundingClientRect(); l.textContent = ''; l.className = cls || '';
     l.append(typeof pic === 'string' ? icon(pic, 52) : pic, h('div', {}, h('strong', { lang: 'bn' }, title), h('span', { lang: 'bn' }, text)));
     l.hidden = false; await wait(ms); if (me === run) l.hidden = true;
   }
@@ -260,7 +273,7 @@
         title = up('pick a token'); const seen = {};
         E.movable(V, me, V.die).forEach(i => {
           const t = P.tokens[i]; if (t.pos) can.push(i);
-          const key = t.pos + (t.jail ? 'j' : ''); if (seen[key]) return; seen[key] = 1;
+          const key = t.pos + (t.stuck ? 'q' : '') + (t.sword ? 's' : ''); if (seen[key]) return; seen[key] = 1;
           const to = t.pos ? Math.min(E.GOAL, t.pos + V.die) : 1, c = V.cells[to];
           ch.append(h('button', { type: 'button', className: 'pick', onclick: () => act({ a: 'move', t: i }), 'aria-label': t.pos ? 'Move from ' + t.pos + ' to ' + to + (c ? ', ' + E.CELLS[c.t].name : '') : 'Bring a token out' }, h('span', {}, t.pos ? t.pos + '→' + (to === E.GOAL ? '100' : to) : 'New'), t.pos && c ? icon(c.t, 18) : null));
         });
@@ -295,7 +308,7 @@
   let tip = 0;
   board.onCell = n => {
     const o = V && V.cells[n]; if (!o || playing) return;
-    const l = $('label'); l.textContent = ''; l.append(icon(o.t, 52), h('div', {}, h('strong', { lang: 'bn' }, BN[o.t][0]), h('span', { lang: 'bn' }, BN[o.t][1])));
+    const l = $('label'); l.textContent = ''; l.className = ''; l.append(icon(o.t, 52), h('div', {}, h('strong', { lang: 'bn' }, BN[o.t][0]), h('span', { lang: 'bn' }, BN[o.t][1])));
     l.hidden = false; clearTimeout(tip); tip = setTimeout(() => { if (!playing) l.hidden = true; }, 3000);
   };
 

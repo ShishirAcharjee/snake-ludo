@@ -14,7 +14,17 @@
     if (parent) parent.appendChild(n);
     return n;
   }
+  // The same crocodile as in the fight scene, mouth open, drawn 150 wide by 104 high.
+  function croc(g) {
+    const teeth = (xs, y, h) => xs.map(x => 'M' + x + ' ' + y + 'l7 ' + h + 'l7 ' + -h + 'z').join('');
+    const jaw = (parent, ds, fill) => { el('path', { d: ds[0], fill: '#fff', class: 'croc-line' }, parent); el('path', { d: ds[1], fill: fill, class: 'croc-line' }, parent); };
+    jaw(g, [teeth([14, 34, 54, 74], 80, -14), 'M150 70L120 74L12 79Q0 81 2 89Q6 99 30 101L120 103L150 104Z'], '#4b9c37');
+    const up = el('g', { transform: 'rotate(17 148 74)' }, g);
+    jaw(up, [teeth([10, 30, 50, 70], 71, 14), 'M150 74V30Q132 20 118 28Q110 12 94 16Q80 21 78 36L20 50Q0 54 2 65Q4 73 18 74Z'], '#5fb546');
+    el('circle', { cx: 97, cy: 32, r: 12, fill: '#fff', class: 'croc-line' }, up); el('circle', { cx: 92, cy: 33, r: 5.5, fill: '#14221d' }, up);
+  }
   function icon(name, size) {
+    if (name === 'croc') { const c = el('svg', { viewBox: '-4 -14 158 122', width: size, height: size, 'aria-hidden': 'true', class: 'icon' }); croc(c); return c; }
     const s = el('svg', { viewBox: '0 0 512 512', width: size, height: size, 'aria-hidden': 'true', class: 'icon i-' + name });
     el('path', { d: ICONS[name] }, s);
     return s;
@@ -62,7 +72,8 @@
         } else if (o && o.t !== 'snake') {
           el('rect', { x: x + 5, y: y + 5, width: W - 10, height: H - 10, rx: 14, class: 'tile' }, g);
           const ix = cx + (wide ? 14 : 0), iy = cy + (tall ? 14 : wide ? 2 : 9);
-          el('path', { d: ICONS[o.t], class: 'i-' + o.t, transform: 'translate(' + (ix - size / 2) + ' ' + (iy - size / 2) + ') scale(' + size / 512 + ')' }, g);
+          if (o.t === 'croc') croc(el('g', { transform: 'translate(' + (cx - 40) + ' ' + (iy - 26) + ') scale(.52)' }, g));
+          else el('path', { d: ICONS[o.t], class: 'i-' + o.t, transform: 'translate(' + (ix - size / 2) + ' ' + (iy - size / 2) + ') scale(' + size / 512 + ')' }, g);
           el('text', { x: x + 13, y: y + 33, class: 'num small' }, g).textContent = n;
         } else {
           el('text', o ? { x: x + 8, y: y + 28, class: 'num small' } : { x: cx, y: cy + (n === 1 ? 4 : 15), class: 'num' }, g).textContent = n;
@@ -118,7 +129,7 @@
         g.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + k + ')';
         g.dataset.pos = t.pos;
         g.classList.toggle('can', S.cur === p && !!can && can.indexOf(i) >= 0);
-        g.classList.toggle('jailed', !!t.jail);
+        g.classList.toggle('stuck', !!t.stuck); g.classList.toggle('armed', !!t.sword);
       }));
       for (const id in this.toks) if (!live[id]) { this.toks[id].remove(); delete this.toks[id]; }
       if (can && can.length) Object.values(this.toks).forEach(g => { if (g.classList.contains('can')) this.layer.appendChild(g); });
@@ -130,7 +141,10 @@
       el('circle', { r: 35, class: 'rim' }, b);
       el('circle', { r: 28, fill: LOOKS[pl.look].color }, b);
       el('text', { y: 13, class: 'ini' + (pl.look === 2 ? ' dark' : '') }, b).textContent = Array.from(pl.name)[0].toUpperCase();
-      el('path', { d: 'M-18 -31V31M-6 -35V35M6 -35V35M18 -31V31', class: 'bars' }, b);
+      el('path', { d: 'M-36 9Q-18 -5 0 9T36 9A37 37 0 0 1 -36 9Z', class: 'mud' }, b);
+      const s = el('g', { class: 'blade' }, b);
+      el('circle', { cx: 27, cy: -25, r: 20 }, s);
+      el('path', { d: ICONS.sword, transform: 'translate(13 -39) scale(.055)' }, s);
       return g;
     }
     speed(ms) { this.svg.style.setProperty('--fly', ms + 'ms'); }

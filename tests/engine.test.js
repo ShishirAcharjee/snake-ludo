@@ -27,7 +27,7 @@ const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
   roll(S, 0, 1); roll(S, 0, 2); roll(S, 0, 6); assert.equal(t[0].pos, 1); assert.equal(S.cur, 0);
   roll(S, 0, 4); assert.equal(t[0].pos, 5); assert.equal(S.cur, 1);
   roll(S, 1, 2); roll(S, 1, 2); roll(S, 1, 2); assert.equal(S.cur, 0); assert.equal(S.tries, 0);
-  t[0].jail = true; roll(S, 0, 3); assert.equal(S.cur, 1);   // a token in jail counts as out
+  t[0].stuck = true; roll(S, 0, 4); assert.equal(S.cur, 1);   // a token in quicksand counts as out
 }
 { // snake, balloon, boost, star
   const S = game(2, 1, { 12: { t: 'snake', to: 4 }, 8: { t: 'balloon', to: 30 }, 33: { t: 'boost' }, 38: { t: 'star' } }), t = S.players[0].tokens[0];
@@ -36,11 +36,18 @@ const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
   again(S); roll(S, 0, 3); assert.equal(t.pos, 36);
   again(S); roll(S, 0, 2); assert.equal(t.pos, 38); assert.equal(S.cur, 0); assert.equal(S.phase, 'roll');
 }
-{ // jail opens on exactly 1
-  const S = game(2, 1, { 13: { t: 'jail' } }), t = S.players[0].tokens[0]; t.pos = 10;
-  roll(S, 0, 3); assert(t.jail);
-  for (const d of [2, 3, 4, 5, 6]) { again(S); roll(S, 0, d); assert.equal(t.pos, 13); assert(t.jail); }
-  again(S); roll(S, 0, 1); assert.equal(t.pos, 14); assert(!t.jail);
+{ // quicksand lets go on odd numbers only
+  const S = game(2, 1, { 13: { t: 'sand' } }), t = S.players[0].tokens[0]; t.pos = 10;
+  roll(S, 0, 3); assert(t.stuck);
+  for (const d of [2, 4, 6]) { again(S); roll(S, 0, d); assert.equal(t.pos, 13); assert(t.stuck); }
+  for (const d of [1, 3, 5]) { again(S); t.pos = 13; t.stuck = true; roll(S, 0, d); assert.equal(t.pos, 13 + d); assert(!t.stuck); }
+}
+{ // the crocodile throws a token 25 to 40 back; a sword stops it once
+  const S = game(2, 1, { 48: { t: 'sword' }, 50: { t: 'croc' } }), t = S.players[0].tokens[0]; S.players[1].tokens[0].pos = 90;
+  for (let i = 0; i < 200; i++) { again(S); t.pos = 49; E.act(S, 0, { a: 'roll' }, (() => { let k = 0; return () => (k++ ? Math.random() : 0); })()); assert(t.pos >= 10 && t.pos <= 25, String(t.pos)); }
+  again(S); t.pos = 46; roll(S, 0, 2); assert(t.sword);
+  again(S); const ev = roll(S, 0, 2); assert.equal(t.pos, 50); assert(!t.sword); assert(ev.some(e => e.e === 'fight' && e.win));
+  again(S); t.pos = 49; roll(S, 0, 1); assert(t.pos <= 25);
 }
 { // black hole always goes back; bomb skips exactly one turn
   const S = game(2, 1, { 50: { t: 'hole' }, 60: { t: 'bomb' } }), t = S.players[0].tokens[0], o = S.players[1].tokens[0]; o.pos = 70;
@@ -57,7 +64,7 @@ const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
   const S = game(2, 1), a = S.players[0].tokens[0], b = S.players[1].tokens[0]; S.opts.capture = false;
   a.pos = 10; b.pos = 13; roll(S, 0, 3); assert.equal(a.pos, 13); assert.equal(b.pos, 13);
   const cells = Object.values(E.create([{ name: 'a' }, { name: 'b' }], { tokens: 1 }).cells);
-  assert(!cells.some(c => c.t === 'safe')); assert(cells.some(c => c.t === 'jail'));
+  assert(!cells.some(c => c.t === 'safe')); assert(cells.some(c => c.t === 'sand'));
 }
 { // the last token home wins, without needing an exact roll
   const S = game(2, 1); S.players[0].tokens[0].pos = 97; roll(S, 0, 5); assert.deepEqual(S.ranks, [0, 1]); assert.equal(S.phase, 'over');

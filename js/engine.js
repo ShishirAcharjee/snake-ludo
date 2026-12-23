@@ -18,7 +18,9 @@
   const CELLS = {
     snake:   { n: 5, name: 'Snake', rule: 'Slide down to its tail.' },
     balloon: { n: 5, name: 'Balloon Ride', rule: 'Fly up the dotted line to its end.' },
-    jail:    { n: 3, name: 'Jail', rule: 'Locked in until you roll a 1.' },
+    croc:    { n: 2, name: 'Crocodile', rule: 'Bites and throws you far back, unless you carry a sword.' },
+    sword:   { n: 4, name: 'Sword', rule: 'Carry it to beat one crocodile.' },
+    sand:    { n: 3, name: 'Quicksand', rule: 'Stuck until you roll an odd number.' },
     hole:    { n: 2, name: 'Black Hole', rule: 'Pulled back to a random cell behind you.' },
     star:    { n: 4, name: 'Lucky Star', rule: 'Roll again.' },
     safe:    { n: 4, name: 'Safe Zone', rule: 'Nobody can capture you here.' },
@@ -71,7 +73,13 @@
       const n = spot(lo, hi, c => !used[c + 3]); if (!n) return null;
       put(n, { t: 'boost' }); used[n + 3] = 1;
     }
-    const areas = { safe: [[12, 30], [34, 52], [56, 74], [78, 94]], star: [[5, 28], [29, 52], [53, 76], [77, 97]], jail: [[14, 38], [42, 66], [70, 94]], bomb: [[10, 36], [40, 66], [70, 97]], hole: [[36, 62], [68, 97]] };
+    // Two crocodiles, each with two swords a short way before it.
+    for (const [lo, hi] of [[46, 62], [76, 94]]) {
+      const c = spot(lo, hi); if (!c) return null;
+      put(c, { t: 'croc' });
+      for (let k = 0; k < 2; k++) { const w = spot(c - 12, c - 2); if (!w) return null; put(w, { t: 'sword' }); }
+    }
+    const areas = { safe: [[12, 30], [34, 52], [56, 74], [78, 94]], star: [[5, 28], [29, 52], [53, 76], [77, 97]], sand: [[10, 38], [40, 68], [70, 96]], bomb: [[10, 36], [40, 66], [70, 97]], hole: [[36, 62], [68, 97]] };
     for (const t in areas) for (const [lo, hi] of areas[t]) {
       const n = spot(lo, hi); if (!n) return null; put(n, { t: t });
     }
@@ -83,7 +91,7 @@
     rng = rng || random;
     const S = {
       opts: { tokens: opts.tokens, capture: !!opts.capture }, cells: makeBoard(rng),
-      players: players.map(p => ({ name: p.name, look: p.look, skip: false, tokens: Array.from({ length: opts.tokens }, () => ({ pos: 0, jail: false })) })),
+      players: players.map(p => ({ name: p.name, look: p.look, skip: false, tokens: Array.from({ length: opts.tokens }, () => ({ pos: 0, stuck: false, sword: false })) })),
       cur: int(rng, 0, players.length - 1), turn: 0, phase: 'roll', die: 0, tries: 0, again: false, ranks: []
     };
     // Safe zones only mean something when tokens can be captured.
@@ -94,7 +102,7 @@
   function begin(S) { S.turn++; S.phase = 'roll'; S.die = 0; S.tries = 0; S.again = false; }
 
   const done = pl => pl.tokens.every(t => t.pos === GOAL);
-  const canMove = (t, d) => (t.pos === 0 ? d === 6 : t.pos < GOAL && (!t.jail || d === 1));
+  const canMove = (t, d) => (t.pos === 0 ? d === 6 : t.pos < GOAL && (!t.stuck || d % 2 === 1));
   const movable = (S, p, d) => S.players[p].tokens.map((t, i) => (canMove(t, d) ? i : -1)).filter(i => i >= 0);
   const isSafe = (S, n) => n === 1 || (!!S.cells[n] && S.cells[n].t === 'safe');
 
@@ -119,12 +127,18 @@
         G.ev.push({ e: 'again', p: p });   // still in the roll phase: try again
         return;
       }
-      say(G, me.tokens.some(t => t.jail) ? 'No move. Roll a 1 to leave jail.' : 'No 6 this time.');
+      say(G, me.tokens.some(t => t.stuck) ? 'Stuck! An odd number gets you out.' : 'No 6 this time.');
       return finish(G);
     }
     // Only one real choice: play it straight away.
-    if (m.every(i => me.tokens[i].pos === me.tokens[m[0]].pos && me.tokens[i].jail === me.tokens[m[0]].jail)) return move(G, m[0]);
+    if (m.every(i => me.tokens[i].pos === me.tokens[m[0]].pos && me.tokens[i].stuck === me.tokens[m[0]].stuck && me.tokens[i].sword === me.tokens[m[0]].sword)) return move(G, m[0]);
     S.phase = 'move';
+  }
+
+  // A random plain cell between min and max steps back.
+  function behind(G, pos, min, max) {
+    const o = []; for (let n = Math.max(1, pos - max); n <= pos - min; n++) if (!G.S.cells[n]) o.push(n);
+    return o.length ? pick(G.rng, o) : 1;
   }
 
   function move(G, i) {
@@ -135,7 +149,7 @@
       t.pos = 1; G.ev.push({ e: 'out', p: p, t: i });
       return finish(G);
     }
-    if (t.jail) { t.jail = false; G.ev.push({ e: 'free', p: p, t: i, text: me.name + ' is out of jail!' }); }
+    if (t.stuck) { t.stuck = false; G.ev.push({ e: 'free', p: p, t: i, text: me.name + ' is out of the quicksand!' }); }
     const from = t.pos;
     t.pos = Math.min(GOAL, from + S.die);
     G.ev.push({ e: 'walk', p: p, t: i, from: from, to: t.pos });
@@ -157,17 +171,21 @@
       else if (c.t === 'boost') { card('boost', '3 cells forward!'); fly(t.pos + 3, 'dash'); }
       else if (c.t === 'hole') {
         // Always lands on a plain cell, 5 to 30 back, so nothing chains.
-        const o = []; for (let n = Math.max(1, t.pos - 30); n <= t.pos - 5; n++) if (!S.cells[n]) o.push(n);
-        const to = o.length ? pick(G.rng, o) : 1;
+        const to = behind(G, t.pos, 5, 30);
         card('hole', 'Pulled back to ' + to + '!'); fly(to, 'warp');
       } else if (c.t === 'star') { S.again = true; card('star', 'Roll again!'); }
-      else if (c.t === 'jail') { t.jail = true; card('jail', 'Roll a 1 to get out.'); G.ev.push({ e: 'lock', p: p, t: i }); }
+      else if (c.t === 'sand') { t.stuck = true; card('sand', 'Roll an odd number to get out.'); G.ev.push({ e: 'stick', p: p, t: i }); }
+      else if (c.t === 'sword') { t.sword = true; card('sword', 'Ready for a crocodile!'); G.ev.push({ e: 'arm', p: p, t: i }); }
+      else if (c.t === 'croc') {
+        if (t.sword) { t.sword = false; G.ev.push({ e: 'fight', p: p, t: i, win: true }); }
+        else { const to = behind(G, t.pos, 25, 40); G.ev.push({ e: 'fight', p: p, t: i, win: false, to: to }); fly(to, 'throw'); }
+      }
       else if (c.t === 'bomb') { me.skip = true; card('bomb', me.name + ' misses the next turn!'); }
     }
     if (S.opts.capture && !isSafe(S, t.pos)) S.players.forEach((pl, pi) => {
       if (pi !== p) pl.tokens.forEach((o, oi) => {
         if (o.pos !== t.pos) return;
-        o.pos = 0; o.jail = false;
+        o.pos = 0; o.stuck = o.sword = false;
         G.ev.push({ e: 'capture', p: pi, t: oi, by: p, text: me.name + ' captured ' + pl.name + '!' });
       });
     });
@@ -194,10 +212,10 @@
     if (t.pos === 0) return 12;
     const to = t.pos + S.die, c = S.cells[to];
     if (to >= GOAL) return 40;
-    let v = t.pos / 25 + (t.jail ? 8 : 0) - (isSafe(S, t.pos) ? 2 : 0);
-    if (c) v += c.to ? c.to - to : { star: 7, safe: 5, boost: 3, jail: -12, hole: -16, bomb: -8 }[c.t];
+    let v = t.pos / 25 + (t.stuck ? 8 : 0) - (isSafe(S, t.pos) ? 2 : 0);
+    if (c) v += c.to ? c.to - to : { star: 7, safe: 5, boost: 3, sand: -6, hole: -16, bomb: -8, sword: t.sword ? 0 : 9, croc: t.sword ? 2 : -32 }[c.t];
     const end = c && c.to ? c.to : c && c.t === 'boost' ? to + 3 : to;
-    if (S.opts.capture && !isSafe(S, end) && !(c && c.t === 'hole')) S.players.forEach((pl, pi) => { if (pi !== p) pl.tokens.forEach(o => { if (o.pos === end) v += 8 + end / 5; }); });
+    if (S.opts.capture && !isSafe(S, end) && !(c && (c.t === 'hole' || (c.t === 'croc' && !t.sword)))) S.players.forEach((pl, pi) => { if (pi !== p) pl.tokens.forEach(o => { if (o.pos === end) v += 8 + end / 5; }); });
     return v;
   }
   function bot(S, p) {
