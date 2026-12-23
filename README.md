@@ -1,1 +1,48 @@
-# snake-ludo
+# Snake Ludo
+
+**Play it: https://shishiracharjee.github.io/snake-ludo/**
+
+An online board game for 2 to 6 players. One player creates a room and shares the 5-character code; everyone else joins with it. No accounts and no server to run.
+
+Race your tokens round a coiled track to the palace in the middle, past snakes, jails, volcanoes, time machines and about 25 other special cells. Every game gets a new board.
+
+## Put it online with GitHub Pages
+
+Open **Settings → Pages**. Under **Branch** pick `main` and `/ (root)`, then **Save**. The game is live a minute or two later, and every push to `main` updates it.
+
+## Play
+
+- **Create a room**, then send friends the code or the invite link.
+- Short on people? The host can add computer players, or more players sharing the same device.
+- The host's browser runs the game, so **the host must keep the page open**. On a phone, stay on the page and don't lock the screen.
+- If someone drops out or refreshes, they can rejoin with the same code in the same browser. The computer plays for them in the meantime, and also for anyone idle for 60 seconds.
+
+The full rules and every special cell are under **How to play** in the game.
+
+## How it works
+
+Plain HTML, CSS and JavaScript with no build step.
+
+| File | What it does |
+| --- | --- |
+| `js/engine.js` | Rules, board generator and computer player |
+| `js/room.js` | Rooms, joining, reconnecting |
+| `js/board.js` | Draws the board, snakes and tokens |
+| `js/ui.js` | Screens, animation, sound |
+| `js/config.js` | Connection settings and the idle timer |
+
+Browsers find each other through the free public [PeerJS](https://peerjs.com) service and then talk directly over WebRTC. Some strict office or school networks block this. To use your own PeerJS server, edit `js/config.js`.
+
+The host's browser rolls the dice for everyone, so play with people you trust.
+
+To change how common a cell is, edit the `n: [calm, wild]` numbers in `js/engine.js`, then run the checks:
+
+```bash
+node tests/engine.test.js && node tests/simulate.js
+```
+
+## Credits
+
+- Icons: [game-icons.net](https://game-icons.net) by Lorc, Delapouite and contributors, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- Networking: [PeerJS](https://peerjs.com), MIT
+- Fonts: Shrikhand and Baloo 2, SIL Open Font License
