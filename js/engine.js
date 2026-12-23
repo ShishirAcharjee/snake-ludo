@@ -4,6 +4,7 @@
   'use strict';
 
   const GOAL = 100;
+  const TRIES = 3;   // rolls you get per turn while none of your tokens are out
 
   // Cell 1 is bottom-left; rows run back and forth up to 100 at top-left.
   const PATH = [null];
@@ -83,14 +84,14 @@
     const S = {
       opts: { tokens: opts.tokens, capture: !!opts.capture }, cells: makeBoard(rng),
       players: players.map(p => ({ name: p.name, look: p.look, skip: false, tokens: Array.from({ length: opts.tokens }, () => ({ pos: 0, jail: false })) })),
-      cur: int(rng, 0, players.length - 1), turn: 0, phase: 'roll', die: 0, again: false, ranks: []
+      cur: int(rng, 0, players.length - 1), turn: 0, phase: 'roll', die: 0, tries: 0, again: false, ranks: []
     };
     // Safe zones only mean something when tokens can be captured.
     if (!S.opts.capture) for (const n in S.cells) if (S.cells[n].t === 'safe') delete S.cells[n];
     begin(S);
     return S;
   }
-  function begin(S) { S.turn++; S.phase = 'roll'; S.die = 0; S.again = false; }
+  function begin(S) { S.turn++; S.phase = 'roll'; S.die = 0; S.tries = 0; S.again = false; }
 
   const done = pl => pl.tokens.every(t => t.pos === GOAL);
   const canMove = (t, d) => (t.pos === 0 ? d === 6 : t.pos < GOAL && (!t.jail || d === 1));
@@ -114,6 +115,10 @@
     S.again = d === 6;
     const m = movable(S, p, d);
     if (!m.length) {
+      if (me.tokens.every(t => t.pos === 0 || t.pos === GOAL) && ++S.tries < TRIES) {
+        G.ev.push({ e: 'again', p: p });   // still in the roll phase: try again
+        return;
+      }
       say(G, me.tokens.some(t => t.jail) ? 'No move. Roll a 1 to leave jail.' : 'No 6 this time.');
       return finish(G);
     }
@@ -199,6 +204,6 @@
     if (S.phase !== 'move') return { a: 'roll' };
     return { a: 'move', t: movable(S, p, S.die).sort((a, b) => rate(S, p, b) - rate(S, p, a))[0] };
   }
-  const API = { GOAL, PATH, CELLS, create, act, bot, movable, isSafe, random };
+  const API = { GOAL, TRIES, PATH, CELLS, create, act, bot, movable, isSafe, random };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Engine = API;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -4,7 +4,7 @@
 
 An online board game for 2 to 4 players. One player creates a room and shares the 5-character code; everyone else joins with it. No accounts and no server to run.
 
-Roll a 6 to bring a token out, then race from 1 to 100. Snakes, jails, bombs and black holes slow you down; balloons, lucky stars and speed boosts help. First to get every token home wins, and the others play on for 2nd and 3rd place. Every game gets a new board.
+Roll a 6 to bring a token out (you get 3 tries per turn while none are out), then race from 1 to 100. Snakes, jails, bombs and black holes slow you down; balloons, lucky stars and speed boosts help. First to get every token home wins, and the others play on for 2nd and 3rd place. Every game gets a new board.
 
 ## Put it online with GitHub Pages
 
@@ -42,7 +42,7 @@ After changing the rules in `js/engine.js`, run the checks:
 node tests/engine.test.js && node tests/simulate.js
 ```
 
-When you change a script or the stylesheet, raise the `?v=4` number in `index.html` so players' browsers load the new version.
+When you change a script or the stylesheet, raise the `?v=5` number in `index.html` so players' browsers load the new version.
 
 ## Credits
 

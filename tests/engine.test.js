@@ -6,7 +6,7 @@ function game(n, tokens, cells) {
   const S = E.create(Array.from({ length: n }, (_, i) => ({ name: 'P' + i })), { tokens, capture: true });
   S.cells = cells || {}; S.cur = 0; return S;
 }
-const again = S => { S.cur = 0; S.phase = 'roll'; };
+const again = S => { S.cur = 0; S.phase = 'roll'; S.tries = 0; };
 const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
 
 { // numbering like a snakes and ladders board
@@ -17,9 +17,17 @@ const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
 }
 { // only a 6 brings a token out, and it gives another roll
   const S = game(2, 4);
-  roll(S, 0, 1); assert.equal(S.players[0].tokens[0].pos, 0); assert.equal(S.cur, 1);   // one roll per turn
+  roll(S, 0, 1); assert.equal(S.players[0].tokens[0].pos, 0); assert.equal(S.cur, 0);   // three tries while nothing is out
+  roll(S, 0, 5); assert.equal(S.cur, 0); roll(S, 0, 3); assert.equal(S.cur, 1);
   roll(S, 1, 6); assert.equal(S.players[1].tokens[0].pos, 1); assert.equal(S.cur, 1); assert.equal(S.phase, 'roll');
   roll(S, 1, 2); assert.equal(S.players[1].tokens[0].pos, 3); assert.equal(S.cur, 0);
+}
+{ // a 6 on the last try still counts; one roll per turn once a token is out; tries reset
+  const S = game(2, 2), t = S.players[0].tokens;
+  roll(S, 0, 1); roll(S, 0, 2); roll(S, 0, 6); assert.equal(t[0].pos, 1); assert.equal(S.cur, 0);
+  roll(S, 0, 4); assert.equal(t[0].pos, 5); assert.equal(S.cur, 1);
+  roll(S, 1, 2); roll(S, 1, 2); roll(S, 1, 2); assert.equal(S.cur, 0); assert.equal(S.tries, 0);
+  t[0].jail = true; roll(S, 0, 3); assert.equal(S.cur, 1);   // a token in jail counts as out
 }
 { // snake, balloon, boost, star
   const S = game(2, 1, { 12: { t: 'snake', to: 4 }, 8: { t: 'balloon', to: 30 }, 33: { t: 'boost' }, 38: { t: 'star' } }), t = S.players[0].tokens[0];

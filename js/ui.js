@@ -255,7 +255,7 @@
       const who = lobby && lobby.mine.length > 1 ? P.name + ', ' : '', up = s => (who ? who + s : s[0].toUpperCase() + s.slice(1));
       let title = P.name + '’s turn', sub = '';
       if (V.phase === 'over') title = 'Game over';
-      else if (ready) { title = up('your turn!'); sub = 'Tap the dice to roll'; }
+      else if (ready) { title = up('your turn!'); sub = V.tries ? 'No 6 yet. Try ' + (V.tries + 1) + ' of ' + E.TRIES : 'Tap the dice to roll'; }
       else if (my) {
         title = up('pick a token'); const seen = {};
         E.movable(V, me, V.die).forEach(i => {
