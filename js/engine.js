@@ -45,7 +45,7 @@
     roam: { 17: 3 },   // where the moving snake starts
     balloon: { 5: 26, 30: 49, 42: 64, 51: 72, 76: 88 },
     croc: [56, 85],
-    sword: [8, 13, 21, 35, 39, 45],
+    sword: [8, 13, 21, 35, 39, 45, 73],   // the last one is after the first crocodile
     sand: [10, 65, 90],
     bomb: [29, 50, 74],
     hole: [62, 71],

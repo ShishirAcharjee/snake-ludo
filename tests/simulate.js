@@ -12,13 +12,13 @@ for (const capture of process.argv[3] ? [process.argv[3] === 'on'] : [false, tru
     for (const c in S.cells) { const o = S.cells[c]; if (o.to) assert(!S.cells[o.to] && (o.t !== 'balloon' ? o.to < c : o.to > c)); if (o.t === 'boost') assert(!S.cells[+c + 3] && +c + 3 < 100); }
     assert.equal(S.cells[40].t, 'curse');
     const find = t => Object.keys(S.cells).map(Number).filter(n => S.cells[n].t === t);
-    assert(Math.max(...find('sword')) < Math.min(...find('croc')), 'every sword comes before both crocodiles');
+    assert.equal(find('sword').filter(n => n > Math.min(...find('croc'))).length, 1, 'one sword after the first crocodile');
     find('croc').forEach(c => { const m = S.cells[c].at; assert(Math.abs(c - m) <= 1 && E.PATH[c].y === E.PATH[m].y, 'a crocodile fills three cells of one row'); });
     let k = 0, rolled = 0;
     while (S.phase !== 'over') {
       const a = E.bot(S, S.cur), was = Math.floor(S.rounds / 3), ev = E.act(S, S.cur, a, r);
       assert(ev, 'illegal move'); if (a.a === 'roll') rolled++;
-      ev.forEach(e => {
+      ev.forEach(e => { assert(!(e.e === 'fight' && e.foe === 'roam'), 'a sword never beats the moving snake');
         if (e.e === 'curse') { fx.curse = (fx.curse || 0) + 1; assert(e.p !== e.by && e.to === Math.max(1, e.from - 20)); }
         if (e.e === 'roam') {
           fx.roam = (fx.roam || 0) + 1; heads[e.head] = 1;

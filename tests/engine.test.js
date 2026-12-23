@@ -61,8 +61,8 @@ const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
 { // the board is the same every game, dangers are spread out, and a game does not change the next one
   const make = () => E.create([{ name: 'a' }, { name: 'b' }], { tokens: 1, capture: true }), S = make(), c = S.cells, all = Object.keys(c).map(Number), count = {};
   all.forEach(n => { count[c[n].t] = (count[c[n].t] || 0) + 1; });
-  assert.deepEqual(count, { snake: 4, roam: 1, balloon: 5, croc: 6, sword: 6, sand: 3, bomb: 3, hole: 2, curse: 1, star: 4, boost: 4, safe: 4 });
-  all.forEach(n => { const o = c[n]; if (o.to) assert(!c[o.to] && (o.t === 'balloon' ? o.to > n : o.to < n)); if (o.t === 'boost') assert(!c[n + 3]); if (o.t === 'sword') assert(n < 55); });
+  assert.deepEqual(count, { snake: 4, roam: 1, balloon: 5, croc: 6, sword: 7, sand: 3, bomb: 3, hole: 2, curse: 1, star: 4, boost: 4, safe: 4 });
+  all.forEach(n => { const o = c[n]; if (o.to) assert(!c[o.to] && (o.t === 'balloon' ? o.to > n : o.to < n)); if (o.t === 'boost') assert(!c[n + 3]); if (o.t === 'sword') assert(n < 55 || (n > 57 && n < 84)); });
   const before = JSON.stringify(c); delete c[17]; c[98].to = 1; assert.equal(JSON.stringify(make().cells), before);
   const T = make().cells, bad = all.filter(n => E.DANGER[T[n].t]);
   bad.forEach(n => { if (T[n].t !== 'croc') assert(E.clearOf(T, n), 'danger too close to ' + n); });
