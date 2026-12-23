@@ -98,7 +98,10 @@
       });
       this.den = el('g', {}, this.svg);
       const over = el('g', { class: 'over' }, this.svg);
-      nums.filter(n => cells[n].t === 'balloon').forEach(n => this.rope(over, n, cells[n].to));
+      nums.filter(n => cells[n].t === 'balloon').forEach(n => {
+        this.rope(over, n, cells[n].to);
+        el('text', { x: E.PATH[n].x * W + 13, y: E.PATH[n].y * H + 33, class: 'num small halo' }, over).textContent = n;   // stays on top of the line
+      });
       nums.filter(n => cells[n].t === 'snake').forEach((n, i) => this.snake(over, n, cells[n].to, SKINS[i % SKINS.length]));
       this.roamer = el('g', { class: 'over' }, this.svg);
       this.layer = el('g', {}, this.svg);
@@ -158,7 +161,7 @@
         g.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + k + ')';
         g.dataset.pos = t.pos;
         g.classList.toggle('can', !!can && can.indexOf(id) >= 0);
-        g.classList.toggle('stuck', !!t.stuck); g.classList.toggle('armed', !!t.sword);
+        g.classList.toggle('stuck', !!t.stuck);
       }));
       for (const id in this.toks) if (!live[id]) { this.toks[id].remove(); delete this.toks[id]; }
       if (can && can.length) Object.values(this.toks).forEach(g => { if (g.classList.contains('can')) this.layer.appendChild(g); });
@@ -171,9 +174,6 @@
       el('circle', { r: 28, fill: LOOKS[pl.look].color }, b);
       el('text', { y: 13, class: 'ini' + (pl.look === 2 ? ' dark' : '') }, b).textContent = Array.from(pl.name)[0].toUpperCase();
       el('path', { d: 'M-36 9Q-18 -5 0 9T36 9A37 37 0 0 1 -36 9Z', class: 'mud' }, b);
-      const s = el('g', { class: 'blade' }, b);
-      el('circle', { cx: 27, cy: -25, r: 20 }, s);
-      el('path', { d: ICONS.sword, transform: 'translate(13 -39) scale(.055)' }, s);
       return g;
     }
     speed(ms) { this.svg.style.setProperty('--fly', ms + 'ms'); }

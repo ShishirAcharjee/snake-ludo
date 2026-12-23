@@ -18,11 +18,11 @@
 
   // What each cell does, in Bangla: shown on the start page, in the help and in the pop-ups.
   const BN = {
-    snake: ['সাপ', 'সাপের মুখে পড়লে লেজের ঘরে নেমে যাবে।'],
-    roam: ['চলন্ত সাপ', 'এর মুখে পড়লেও লেজের ঘরে নেমে যাবে। এই সাপ প্রতি ৩ রাউন্ড পর পর নতুন জায়গায় চলে যায়।'],
+    snake: ['সাপ', 'সাপের মুখে পড়লে লেজের ঘরে নেমে যাবে। তলোয়ার থাকলে বেঁচে যাবে।'],
+    roam: ['চলন্ত সাপ', 'এর মুখে পড়লেও লেজের ঘরে নেমে যাবে। এই সাপ প্রতি ৩ রাউন্ড পর পর নতুন জায়গায় চলে যায়। এর বিরুদ্ধে তলোয়ার কাজ করে না।'],
     balloon: ['বেলুন', 'বেলুনে চড়ে তীর চিহ্নের ঘরে উঠে যাবে।'],
     croc: ['কুমির', 'কুমির পাশাপাশি ৩টি ঘর জুড়ে থাকে। যেকোনোটিতে পড়লে কামড় দিয়ে অনেক পেছনে পাঠিয়ে দেবে। তলোয়ার থাকলে বেঁচে যাবে।'],
-    sword: ['তলোয়ার', 'একটি তলোয়ার পাবে। এটি একবার কুমিরের হাত থেকে বাঁচাবে।'],
+    sword: ['তলোয়ার', 'একটি তলোয়ার পাবে। যত খুশি তলোয়ার জমাতে পারবে, তোমার সব গুটিই তা ব্যবহার করতে পারবে। প্রতিটি তলোয়ার একবার কুমির বা সাপের হাত থেকে বাঁচাবে।'],
     curse: ['অভিশাপ', '৪০ নম্বর ঘরে পড়লে অন্য একজন খেলোয়াড়কে বেছে নেবে। তার সবচেয়ে এগিয়ে থাকা গুটি ২০ ঘর পিছিয়ে যাবে।'],
     sand: ['চোরাবালি', 'চোরাবালিতে আটকে যাবে। বিজোড় সংখ্যা (১, ৩ বা ৫) উঠলে তবেই ছাড়া পাবে।'],
     hole: ['ব্ল্যাক হোল', 'পেছনের যেকোনো একটি ঘরে টেনে নিয়ে যাবে।'],
@@ -212,17 +212,17 @@
       case 'out': T.pos = 1; board.speed(300); board.place(V); SFX.good(); drawPlayers(); tell(P.name + ' brings a token out!'); await wait(550); break;
       case 'fly': { const ms = calmMotion ? 60 : FLY[e.how]; board.speed(ms); T.pos = e.to; board.place(V); await wait(ms + 120); break; }
       case 'card': SFX[GOOD[e.type] ? 'good' : 'bad'](); tell(P.name + ': ' + E.CELLS[e.type].name, e.text); await label(BN[e.type][0], e.type, BN[e.type][1], 2100); break;
-      case 'capture': SFX.bad(); T.pos = 0; T.stuck = T.sword = false; board.place(V); drawPlayers(); tell(e.text, 'Back to the start.'); await wait(1400); break;
+      case 'capture': SFX.bad(); T.pos = 0; T.stuck = false; board.place(V); drawPlayers(); tell(e.text, 'Back to the start.'); await wait(1400); break;
       case 'home': SFX.good(); drawPlayers(); tell(e.text); await wait(900); board.arriving = ''; board.place(V); break;
       case 'say': tell(e.text); await wait(1000); break;
       case 'stick': T.stuck = true; board.place(V); break;
-      case 'arm': T.sword = true; board.place(V); break;
+      case 'arm': P.swords = e.n; drawPlayers(); break;
       case 'fight': {
-        tell(P.name + (e.win ? ' beats the crocodile!' : ' is bitten!'), e.win ? 'The sword is used up.' : 'Thrown back to ' + e.to + '.');
+        const snake = e.foe === 'snake';
+        tell(P.name + (e.win ? ' beats the ' + (snake ? 'snake!' : 'crocodile!') : ' is bitten!'), e.win ? (e.left ? 'Swords left: ' + e.left : 'That was the last sword.') : 'Thrown back to ' + e.to + '.');
         SFX[e.win ? 'slash' : 'bite']();
-        await label(BN.croc[0], self.CrocScene(e.win, LOOKS[P.look].color, Array.from(P.name)[0].toUpperCase(), P.look === 2), e.win ? 'তলোয়ার দিয়ে কুমিরকে হারিয়ে বেঁচে গেলে!' : 'কুমির কামড় দিয়ে অনেক পেছনে ছুড়ে ফেলল!', e.win ? 3000 : 2600, 'scene');
-        if (me !== run) return;
-        if (e.win) { T.sword = false; board.place(V); }
+        if (e.win) { P.swords = e.left; drawPlayers(); }
+        await label(BN[e.foe][0], self.FightScene(e.foe, e.win, LOOKS[P.look].color, Array.from(P.name)[0].toUpperCase(), P.look === 2), e.win ? 'তলোয়ার দিয়ে ' + (snake ? 'সাপকে' : 'কুমিরকে') + ' হারিয়ে বেঁচে গেলে!' : 'কুমির কামড় দিয়ে অনেক পেছনে ছুড়ে ফেলল!', e.win ? 3000 : 2600, 'scene');
         break;
       }
       case 'curse': {
@@ -259,8 +259,8 @@
       const home = p.tokens.filter(t => t.pos === E.GOAL).length;
       const rank = (V.ranks || []).indexOf(i);
       if (rank >= 0) pips.append(h('strong', {}, PLACE[rank + 1])); else if (off) pips.append('away'); else p.tokens.slice().sort((a, b) => b.pos - a.pos).forEach(t => pips.append(h('i', { className: t.pos === E.GOAL ? 'home' : t.pos ? 'out' : '' })));
-      ul.append(h('li', { className: (i === V.cur ? 'now' : '') + (off ? ' off' : ''), style: '--c:' + color(i), 'aria-label': p.name + ', ' + home + ' of ' + p.tokens.length + ' home' + (rank >= 0 ? ', finished ' + PLACE[rank + 1] : '') + (off ? ', away' : '') },
-        h('b', {}, s && mine(i) && s.kind !== 'local' ? 'You' : p.name), pips));
+      ul.append(h('li', { className: (i === V.cur ? 'now' : '') + (p.swords && rank < 0 ? ' armed' : '') + (off ? ' off' : ''), style: '--c:' + color(i), 'aria-label': p.name + ', ' + home + ' of ' + p.tokens.length + ' home' + (p.swords ? ', ' + p.swords + (p.swords > 1 ? ' swords' : ' sword') : '') + (rank >= 0 ? ', finished ' + PLACE[rank + 1] : '') + (off ? ', away' : '') },
+        h('b', {}, s && mine(i) && s.kind !== 'local' ? 'You' : p.name), pips, p.swords && rank < 0 ? h('span', { className: 'swords' }, icon('sword', 13), String(p.swords)) : null));
     });
   }
   const PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
@@ -294,7 +294,7 @@
         title = up('pick a token'); const seen = {};
         E.movable(V, me, V.die).forEach(i => {
           const t = P.tokens[i]; if (t.pos) can.push(me + '.' + i);
-          const key = t.pos + (t.stuck ? 'q' : '') + (t.sword ? 's' : ''); if (seen[key]) return; seen[key] = 1;
+          const key = t.pos + (t.stuck ? 'q' : ''); if (seen[key]) return; seen[key] = 1;
           const to = t.pos ? Math.min(E.GOAL, t.pos + V.die) : 1, c = V.cells[to];
           ch.append(h('button', { type: 'button', className: 'pick', onclick: () => act({ a: 'move', t: i }), 'aria-label': t.pos ? 'Move from ' + t.pos + ' to ' + to + (c ? ', ' + E.CELLS[c.t].name : '') : 'Bring a token out' }, h('span', {}, t.pos ? t.pos + '→' + (to === E.GOAL ? '100' : to) : 'New'), t.pos && c ? icon(c.t, 18) : null));
         });

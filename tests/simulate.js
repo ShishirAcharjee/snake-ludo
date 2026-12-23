@@ -3,18 +3,16 @@
 const E = require('../js/engine.js');
 const assert = require('assert');
 function rng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-const N = Number(process.argv[2]) || 300, stats = {}, fx = {}, swords = {}, heads = {}, t0 = Date.now();
+const N = Number(process.argv[2]) || 300, stats = {}, fx = {}, heads = {}, t0 = Date.now();
 for (const capture of process.argv[3] ? [process.argv[3] === 'on'] : [false, true]) for (const tokens of [1, 2, 4]) for (const n of [2, 3, 4]) {
   const turns = [], rolls = [];
   for (let g = 0; g < N; g++) {
     const r = rng(g * 7919 + n * 31 + tokens), S = E.create(Array.from({ length: n }, (_, i) => ({ name: 'P' + i })), { tokens, capture }, r);
     // Nothing you are carried to may be a special cell.
     for (const c in S.cells) { const o = S.cells[c]; if (o.to) assert(!S.cells[o.to] && (o.t !== 'balloon' ? o.to < c : o.to > c)); if (o.t === 'boost') assert(!S.cells[+c + 3] && +c + 3 < 100); }
-    for (const t in E.CELLS) assert.equal(Object.values(S.cells).filter(o => o.t === t).length, t === 'safe' && !capture ? 0 : E.CELLS[t].n * (t === 'croc' ? 3 : 1), t);
     assert.equal(S.cells[40].t, 'curse');
     const find = t => Object.keys(S.cells).map(Number).filter(n => S.cells[n].t === t);
-    assert(Math.max(...find('sword')) < Math.max(...find('croc')), 'every sword has a crocodile ahead');
-    find('sword').forEach(w => { swords[w] = 1; });
+    assert(Math.max(...find('sword')) < Math.min(...find('croc')), 'every sword comes before both crocodiles');
     find('croc').forEach(c => { const m = S.cells[c].at; assert(Math.abs(c - m) <= 1 && E.PATH[c].y === E.PATH[m].y, 'a crocodile fills three cells of one row'); });
     let k = 0, rolled = 0;
     while (S.phase !== 'over') {
@@ -25,11 +23,12 @@ for (const capture of process.argv[3] ? [process.argv[3] === 'on'] : [false, tru
         if (e.e === 'roam') {
           fx.roam = (fx.roam || 0) + 1; heads[e.head] = 1;
           assert(e.head !== e.from && e.to < e.head && find('roam').join() === String(e.head) && !S.cells[e.to]);
+          assert(E.clearOf(S.cells, e.head), 'the moving snake keeps away from other dangers');
           assert(S.players.every(p => p.tokens.every(t => t.pos !== e.head)), 'the snake never lands on a token');
           for (const c in S.cells) assert(S.cells[c].t === 'roam' || (S.cells[c].to !== e.head && !(S.cells[c].t === 'boost' && +c + 3 === e.head)), 'nothing leads onto its head');
-        } if (e.e === 'fight') { const k = e.win ? 'beat croc' : 'bitten'; fx[k] = (fx[k] || 0) + 1; } if (e.e === 'card' || e.e === 'capture') fx[e.type || e.e] = (fx[e.type || e.e] || 0) + 1; });
+        } if (e.e === 'fight') { const k = e.foe === 'snake' ? 'beat snake' : e.win ? 'beat croc' : 'bitten'; fx[k] = (fx[k] || 0) + 1; } if (e.e === 'card' || e.e === 'capture') fx[e.type || e.e] = (fx[e.type || e.e] || 0) + 1; });
       assert.equal(ev.some(e => e.e === 'roam'), Math.floor(S.rounds / 3) > was, 'the snake moves every 3 rounds');
-      S.players.forEach(p => p.tokens.forEach(t => assert(Number.isInteger(t.pos) && t.pos >= 0 && t.pos <= 100 && (!t.stuck || S.cells[t.pos].t === 'sand'))));
+      S.players.forEach(p => p.tokens.forEach(t => assert(p.swords >= 0 && Number.isInteger(t.pos) && t.pos >= 0 && t.pos <= 100 && (!t.stuck || S.cells[t.pos].t === 'sand'))));
       assert(++k < 20000, 'match never ends');
     }
     assert.deepEqual(S.ranks.slice().sort(), S.players.map((p, i) => i));
@@ -39,10 +38,9 @@ for (const capture of process.argv[3] ? [process.argv[3] === 'on'] : [false, tru
   const q = (a, p) => a.sort((x, y) => x - y)[Math.floor(a.length * p)];
   stats[(capture ? 'capture, ' : '') + tokens + ' tokens, ' + n + ' players'] = { 'turns each': Math.round(q(turns, .5)), 'slowest 5%': Math.round(q(turns, .95)), 'rolls in total': q(rolls, .5) };
 }
-for (const t of ['snake', 'balloon', 'sand', 'sword', 'beat croc', 'bitten', 'hole', 'star', 'boost', 'bomb'].concat(process.argv[3] === 'off' ? [] : 'capture')) assert(fx[t], 'never seen: ' + t);
-assert(Object.keys(swords).length > 70, 'swords turn up all over the board');
-assert(fx.curse && fx.roam && Object.keys(heads).length > 55, 'the moving snake gets everywhere');
+for (const t of ['snake', 'balloon', 'sand', 'sword', 'beat croc', 'beat snake', 'bitten', 'hole', 'star', 'boost', 'bomb'].concat(process.argv[3] === 'off' ? [] : 'capture')) assert(fx[t], 'never seen: ' + t);
+assert(fx.curse && fx.roam && Object.keys(heads).length > 12, 'the moving snake gets around');
 console.table(stats);
-console.log('Moving snake moved ' + fx.roam + ' times, to ' + Object.keys(heads).length + ' different cells. Curses: ' + fx.curse + '.');
-console.log('Crocodile met ' + (fx['beat croc'] + fx.bitten) + ' times, beaten with a sword ' + Math.round(100 * fx['beat croc'] / (fx['beat croc'] + fx.bitten)) + '%.');
+console.log('Moving snake moved ' + fx.roam + ' times, to ' + Object.keys(heads).length + ' different cells (' + Object.keys(heads).join(' ') + '). Curses: ' + fx.curse + '.');
+console.log('Crocodile met ' + (fx['beat croc'] + fx.bitten) + ' times, beaten with a sword ' + Math.round(100 * fx['beat croc'] / (fx['beat croc'] + fx.bitten)) + '%. Snakes: ' + Math.round(100 * fx['beat snake'] / (fx['beat snake'] + fx.snake)) + '%.');
 console.log('Simulation passed: ' + N * Object.keys(stats).length + ' matches in ' + (Date.now() - t0) + ' ms.');

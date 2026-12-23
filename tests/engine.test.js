@@ -45,9 +45,28 @@ const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
 { // the crocodile throws a token 25 to 40 back; a sword stops it once
   const S = game(2, 1, { 48: { t: 'sword' }, 50: { t: 'croc' } }), t = S.players[0].tokens[0]; S.players[1].tokens[0].pos = 90;
   for (let i = 0; i < 200; i++) { again(S); t.pos = 49; E.act(S, 0, { a: 'roll' }, (() => { let k = 0; return () => (k++ ? Math.random() : 0); })()); assert(t.pos >= 10 && t.pos <= 25, String(t.pos)); }
-  again(S); t.pos = 46; roll(S, 0, 2); assert(t.sword);
-  again(S); const ev = roll(S, 0, 2); assert.equal(t.pos, 50); assert(!t.sword); assert(ev.some(e => e.e === 'fight' && e.win));
+  again(S); t.pos = 46; roll(S, 0, 2); assert.equal(S.players[0].swords, 1);
+  again(S); const ev = roll(S, 0, 2); assert.equal(t.pos, 50); assert.equal(S.players[0].swords, 0); assert(ev.some(e => e.e === 'fight' && e.win));
   again(S); t.pos = 49; roll(S, 0, 1); assert(t.pos <= 25);
+}
+{ // swords add up, any token can use them, on snakes too, but not on the moving snake
+  const S = game(2, 2, { 8: { t: 'sword' }, 20: { t: 'snake', to: 6 }, 30: { t: 'roam', to: 9 }, 50: { t: 'croc' } }), me = S.players[0], [t, o] = me.tokens; S.opts.capture = false; S.first = -1; o.pos = 100;
+  for (let k = 1; k <= 3; k++) { again(S); t.pos = 6; roll(S, 0, 2); assert.equal(me.swords, k); }
+  again(S); t.pos = 100; o.pos = 18; roll(S, 0, 2); assert.equal(o.pos, 20); assert.equal(me.swords, 2);
+  again(S); o.pos = 28; roll(S, 0, 2); assert.equal(o.pos, 9); assert.equal(me.swords, 2);
+  again(S); o.pos = 47; roll(S, 0, 3); assert.equal(o.pos, 50); assert.equal(me.swords, 1);
+  again(S); o.pos = 18; roll(S, 0, 2); assert.equal(me.swords, 0);
+  again(S); o.pos = 18; roll(S, 0, 2); assert.equal(o.pos, 6); assert.equal(S.players[1].swords, 0);
+}
+{ // the board is the same every game, dangers are spread out, and a game does not change the next one
+  const make = () => E.create([{ name: 'a' }, { name: 'b' }], { tokens: 1, capture: true }), S = make(), c = S.cells, all = Object.keys(c).map(Number), count = {};
+  all.forEach(n => { count[c[n].t] = (count[c[n].t] || 0) + 1; });
+  assert.deepEqual(count, { snake: 4, roam: 1, balloon: 5, croc: 6, sword: 6, sand: 3, bomb: 3, hole: 2, curse: 1, star: 4, boost: 4, safe: 4 });
+  all.forEach(n => { const o = c[n]; if (o.to) assert(!c[o.to] && (o.t === 'balloon' ? o.to > n : o.to < n)); if (o.t === 'boost') assert(!c[n + 3]); if (o.t === 'sword') assert(n < 55); });
+  const before = JSON.stringify(c); delete c[17]; c[98].to = 1; assert.equal(JSON.stringify(make().cells), before);
+  const T = make().cells, bad = all.filter(n => E.DANGER[T[n].t]);
+  bad.forEach(n => { if (T[n].t !== 'croc') assert(E.clearOf(T, n), 'danger too close to ' + n); });
+  for (let n = 1; n <= 94; n++) assert(bad.filter(b => b > n && b <= n + 6).length <= 3, 'from every cell at least half of the rolls are free of danger');
 }
 { // the curse: pick a rival, their front token goes 20 back
   const S = game(3, 2, { 40: { t: 'curse' } }), [a, b, c] = S.players.map(p => p.tokens); S.opts.capture = false;
@@ -61,8 +80,6 @@ const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
 }
 { // the moving snake moves after every 3 full rounds, and not in between
   const S = E.create([{ name: 'a' }, { name: 'b' }, { name: 'c' }], { tokens: 1 }), at = [];
-  for (let k = 1; k <= 27; k++) { S.players[S.cur].tokens[0].pos = 0; S.tries = 1; const ev = E.act(S, S.cur, { a: 'roll' }, () => .3); if (ev.some(e => e.e === 'roam')) at.push(k); }
-  assert.deepEqual(at, []);   // a stuck random source cannot place it, and must not hang
   S.rounds = 0; S.cur = S.first;
   for (let k = 1; k <= 27; k++) { S.cur = (S.first + k - 1) % 3; S.phase = 'roll'; S.tries = 1; S.players.forEach(p => { p.tokens[0].pos = 0; }); let n = 0; const ev = E.act(S, S.cur, { a: 'roll' }, () => (n++ ? Math.random() : .3)); if (ev.some(e => e.e === 'roam')) at.push(k); }
   assert.deepEqual(at, [9, 18, 27]);
