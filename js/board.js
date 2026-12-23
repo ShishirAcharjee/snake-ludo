@@ -4,7 +4,9 @@
   const E = self.Engine, ICONS = self.ICONS, NS = 'http://www.w3.org/2000/svg';
   const LOOKS = [{ color: '#e5322d' }, { color: '#1668dc' }, { color: '#ffc400' }, { color: '#0c9a4b' }];
   const SKINS = [['#2fb457', '#0d6b2c'], ['#23a9d6', '#0b5f86'], ['#ef4f4f', '#94181d'], ['#ff8a1f', '#a64700'], ['#a35be0', '#5b2391']];
-  const at = n => ({ x: E.PATH[n].x * 100 + 50, y: E.PATH[n].y * 100 + 50 });
+  // Cells are 100 units on their short side and stretch to fill the screen the other way.
+  let W = 100, H = 100;
+  const at = n => ({ x: E.PATH[n].x * W + W / 2, y: E.PATH[n].y * H + H / 2 });
 
   function el(tag, attrs, parent) {
     const n = document.createElementNS(NS, tag);
@@ -20,7 +22,7 @@
 
   class Board {
     constructor(svg) {
-      this.svg = svg; svg.setAttribute('viewBox', '0 0 1000 1000');
+      this.svg = svg; svg.setAttribute('viewBox', '0 0 1000 1000'); this.last = null;
       this.toks = {}; this.key = ''; this.arriving = '';
       svg.addEventListener('click', e => {
         const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 10, y = (e.clientY - r.top) / r.height * 10;
@@ -33,25 +35,38 @@
         if (this.onCell && n > 0) this.onCell(n);
       });
     }
+    // Fit the board to a box of w x h pixels.
+    fit(w, h) {
+      if (w < 10 || h < 10) return;
+      w = Math.min(w, h * 1.6); h = Math.min(h, w * 1.95);
+      this.svg.style.width = w + 'px'; this.svg.style.height = h + 'px';
+      const m = Math.min(w, h), nw = Math.round(w / m * 50) * 2, nh = Math.round(h / m * 50) * 2;
+      if (nw === W && nh === H) return;
+      W = nw; H = nh; this.key = '';
+      this.svg.setAttribute('viewBox', '0 0 ' + W * 10 + ' ' + H * 10);
+      if (this.last) this.place(this.last[0], this.last[1]);
+    }
     draw(cells) {
       const key = JSON.stringify(cells);
       if (key === this.key) return;
       this.key = key; this.toks = {}; this.svg.textContent = '';
       const g = el('g', {}, this.svg);
+      const tall = H >= 124, wide = W >= 124, size = tall || wide ? 72 : 57;
       for (let n = 1; n <= E.GOAL; n++) {
-        const c = E.PATH[n], x = c.x * 100, y = c.y * 100, o = cells[n];
-        el('rect', { x: x, y: y, width: 100, height: 100, class: 'cell c' + (c.x + c.y * 2) % 5 }, g);
+        const c = E.PATH[n], x = c.x * W, y = c.y * H, cx = x + W / 2, cy = y + H / 2, o = cells[n];
+        el('rect', { x: x, y: y, width: W, height: H, class: 'cell c' + (c.x + c.y * 2) % 5 }, g);
         if (n === E.GOAL) {
-          el('rect', { x: x + 5, y: y + 5, width: 90, height: 90, rx: 14, class: 'tile goal' }, g);
-          el('text', { x: x + 50, y: y + 48, class: 'num' }, g).textContent = 100;
-          el('text', { x: x + 50, y: y + 78, class: 'word' }, g).textContent = 'HOME';
+          el('rect', { x: x + 5, y: y + 5, width: W - 10, height: H - 10, rx: 14, class: 'tile goal' }, g);
+          el('text', { x: cx, y: cy - 2, class: 'num' }, g).textContent = 100;
+          el('text', { x: cx, y: cy + 28, class: 'word' }, g).textContent = 'HOME';
         } else if (o && o.t !== 'snake') {
-          el('rect', { x: x + 5, y: y + 5, width: 90, height: 90, rx: 14, class: 'tile' }, g);
-          el('path', { d: ICONS[o.t], class: 'i-' + o.t, transform: 'translate(' + (x + 22) + ' ' + (y + 31) + ') scale(.111)' }, g);
-          el('text', { x: x + 14, y: y + 32, class: 'num small' }, g).textContent = n;
+          el('rect', { x: x + 5, y: y + 5, width: W - 10, height: H - 10, rx: 14, class: 'tile' }, g);
+          const ix = cx + (wide ? 14 : 0), iy = cy + (tall ? 14 : wide ? 2 : 9);
+          el('path', { d: ICONS[o.t], class: 'i-' + o.t, transform: 'translate(' + (ix - size / 2) + ' ' + (iy - size / 2) + ') scale(' + size / 512 + ')' }, g);
+          el('text', { x: x + 13, y: y + 33, class: 'num small' }, g).textContent = n;
         } else {
-          el('text', o ? { x: x + 8, y: y + 28, class: 'num small' } : { x: x + 50, y: y + (n === 1 ? 54 : 65), class: 'num' }, g).textContent = n;
-          if (n === 1) el('text', { x: x + 50, y: y + 82, class: 'word' }, g).textContent = 'START';
+          el('text', o ? { x: x + 8, y: y + 28, class: 'num small' } : { x: cx, y: cy + (n === 1 ? 4 : 15), class: 'num' }, g).textContent = n;
+          if (n === 1) el('text', { x: cx, y: cy + 32, class: 'word' }, g).textContent = 'START';
         }
       }
       const over = el('g', { class: 'over' }, this.svg);
@@ -88,6 +103,7 @@
     }
     // Put every token where the state says. can: indexes of the current player's tokens that may be tapped.
     place(S, can) {
+      this.last = [S, can];
       this.draw(S.cells);
       const stacks = {}, live = {}, out = (t, id) => t.pos > 0 && (t.pos < E.GOAL || id === this.arriving);
       S.players.forEach((pl, p) => pl.tokens.forEach((t, i) => { if (out(t, p + '.' + i)) (stacks[t.pos] = stacks[t.pos] || []).push(p + '.' + i); }));

@@ -3,10 +3,10 @@ const E = require('../js/engine.js');
 const assert = require('assert');
 const dice = (...d) => { let i = 0; return () => (i < d.length ? (d[i++] - 0.5) / 6 : 0.5); };
 function game(n, tokens, cells) {
-  const S = E.create(Array.from({ length: n }, (_, i) => ({ name: 'P' + i })), { tokens });
+  const S = E.create(Array.from({ length: n }, (_, i) => ({ name: 'P' + i })), { tokens, capture: true });
   S.cells = cells || {}; S.cur = 0; return S;
 }
-const again = S => { S.cur = 0; S.phase = 'roll'; S.tries = 0; };
+const again = S => { S.cur = 0; S.phase = 'roll'; };
 const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
 
 { // numbering like a snakes and ladders board
@@ -17,8 +17,7 @@ const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
 }
 { // only a 6 brings a token out, and it gives another roll
   const S = game(2, 4);
-  roll(S, 0, 1); assert.equal(S.players[0].tokens[0].pos, 0); assert.equal(S.cur, 0);   // three tries while nothing is out
-  roll(S, 0, 5); assert.equal(S.cur, 0); roll(S, 0, 3); assert.equal(S.cur, 1);
+  roll(S, 0, 1); assert.equal(S.players[0].tokens[0].pos, 0); assert.equal(S.cur, 1);   // one roll per turn
   roll(S, 1, 6); assert.equal(S.players[1].tokens[0].pos, 1); assert.equal(S.cur, 1); assert.equal(S.phase, 'roll');
   roll(S, 1, 2); assert.equal(S.players[1].tokens[0].pos, 3); assert.equal(S.cur, 0);
 }
@@ -45,6 +44,12 @@ const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
   const S = game(2, 1, { 20: { t: 'safe' } }), a = S.players[0].tokens[0], b = S.players[1].tokens[0];
   a.pos = 10; b.pos = 13; roll(S, 0, 3); assert.equal(b.pos, 0); assert.equal(S.cur, 1);
   again(S); a.pos = 17; b.pos = 20; roll(S, 0, 3); assert.equal(b.pos, 20);
+}
+{ // with capturing off, tokens share a cell and there are no safe zones
+  const S = game(2, 1), a = S.players[0].tokens[0], b = S.players[1].tokens[0]; S.opts.capture = false;
+  a.pos = 10; b.pos = 13; roll(S, 0, 3); assert.equal(a.pos, 13); assert.equal(b.pos, 13);
+  const cells = Object.values(E.create([{ name: 'a' }, { name: 'b' }], { tokens: 1 }).cells);
+  assert(!cells.some(c => c.t === 'safe')); assert(cells.some(c => c.t === 'jail'));
 }
 { // the last token home wins, without needing an exact roll
   const S = game(2, 1); S.players[0].tokens[0].pos = 97; roll(S, 0, 5); assert.equal(S.winner, 0); assert.equal(S.phase, 'over');

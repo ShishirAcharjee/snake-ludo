@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-512.png">
-<link rel="stylesheet" href="css/style.css?v=2">
+<link rel="stylesheet" href="css/style.css?v=3">
 </head>
 <body>
 <noscript>Snake Ludo needs JavaScript to run.</noscript>
@@ -30,7 +30,18 @@
     </div>
     <p id="homeMsg" class="msg" role="alert"></p>
   </form>
-  <button type="button" class="link" data-guide>How to play</button>
+  <section class="card learn" lang="bn">
+    <h2>খেলার নিয়ম</h2>
+    <ul class="how rules">
+      <li>ডাইসে <b>৬</b> উঠলে একটি গুটি বের হবে, আর আরও একবার ডাইস চালতে পারবে।</li>
+      <li>৬ না উঠলে প্রতি দানে একবারই ডাইস চালবে।</li>
+      <li>সবার আগে সব গুটি <b>১০০</b> নম্বর ঘরে নিতে পারলেই জয়!</li>
+      <li>গুটি কাটা চালু থাকলে প্রতিপক্ষের গুটির ঘরে পড়লে সেই গুটি শুরুতে ফিরে যাবে।</li>
+    </ul>
+    <h2>কোন ঘরে কী হয়</h2>
+    <dl class="cellList"></dl>
+  </section>
+  <p class="hint credit">Icons: game-icons.net, CC BY 3.0</p>
 </main>
 
 <main id="lobby" class="screen" hidden>
@@ -54,6 +65,10 @@
       <label><input type="radio" name="tokens" value="2"><span>2<small>Medium</small></span></label>
       <label><input type="radio" name="tokens" value="4"><span>4<small>Full game</small></span></label>
     </fieldset>
+    <fieldset id="optCapture" class="two"><legend>Capture rivals</legend>
+      <label><input type="radio" name="capture" value="0"><span>Off<small>Everyone is safe</small></span></label>
+      <label><input type="radio" name="capture" value="1"><span>On<small>Land on a rival to send them back</small></span></label>
+    </fieldset>
     <button type="button" id="start" class="btn main hostonly">Start game</button>
     <p id="startNote" class="hint" role="status"></p>
   </div>
@@ -66,14 +81,10 @@
     <div id="label" role="status" hidden></div>
   </div>
   <header class="bar">
-    <span class="room">Room <b id="gameCode"></b></span>
-    <button type="button" class="tool" id="rotate" aria-label="Rotate screen" title="Rotate screen" hidden><svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="13" rx="1.6"/><path d="M4 13a8.5 8.5 0 0 0 8 8M4 13l-2 3M4 13l3 2"/></svg></button>
+    <ul id="players" aria-label="Players"></ul>
     <button type="button" class="tool" id="full" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24"><path class="on" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="off" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
-    <button type="button" class="tool" id="sound" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500z" class="solid"/><path class="on" d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
-    <button type="button" class="tool" data-guide aria-label="How to play" title="How to play"><svg viewBox="0 0 24 24"><path d="M8.500 9a3.500 3.500 0 1 1 5 3.200c-1 .5-1.500 1.100-1.500 2.300M12 18.500v.1"/></svg></button>
-    <button type="button" class="tool" id="gameLeave" aria-label="Leave game" title="Leave game"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <button type="button" class="tool" id="menuOpen" aria-label="Menu" title="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </header>
-  <ul id="players" aria-label="Players"></ul>
   <section id="dock" aria-label="Your move">
     <button type="button" id="die" aria-label="Roll the dice"></button>
     <div class="talk">
@@ -86,27 +97,32 @@
 
 <div id="net" role="alert" hidden></div>
 
-<dialog id="guide"><div class="dlg">
-  <h2>How to play</h2>
-  <ul class="how">
-    <li>Roll a <b>6</b> to bring a token out. A 6 also gives you another roll.</li>
-    <li>While none of your tokens are out, you get 3 tries for a 6.</li>
-    <li>Land on a rival to send them back to the start.</li>
-    <li>First to get every token to <b>100</b> wins. No exact roll needed.</li>
-  </ul>
-  <dl id="cellList"></dl>
+<dialog id="menu"><div class="dlg">
+  <p class="room">Room <b id="gameCode"></b></p>
+  <div class="items">
+    <button type="button" id="rotate" hidden><svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="13" rx="1.6"/><path d="M4 13a8.5 8.5 0 0 0 8 8M4 13l-2 3M4 13l3 2"/></svg>Rotate screen</button>
+    <button type="button" id="sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500z" class="solid"/><path class="on" d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg><span id="soundText">Sound on</span></button>
+    <button type="button" data-guide><svg viewBox="0 0 24 24"><path d="M8.500 9a3.500 3.500 0 1 1 5 3.200c-1 .5-1.500 1.100-1.500 2.300M12 18.500v.1"/></svg><span lang="bn">খেলার নিয়ম</span></button>
+    <button type="button" id="gameLeave"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>Leave game</button>
+  </div>
   <p class="hint" id="iosTip" hidden>For full screen on iPhone: tap Share, then Add to Home Screen, and open the game from there.</p>
-  <form method="dialog"><button class="btn main">Got it</button></form>
-  <p class="hint credit">Icons: game-icons.net, CC BY 3.0</p>
+  <form method="dialog"><button class="btn main">Back to game</button></form>
+</div></dialog>
+<dialog id="guide"><div class="dlg" lang="bn">
+  <h2>খেলার নিয়ম</h2>
+  <ul class="how rules"></ul>
+  <h2>কোন ঘরে কী হয়</h2>
+  <dl class="cellList"></dl>
+  <form method="dialog"><button class="btn main">ঠিক আছে</button></form>
 </div></dialog>
 <dialog id="over"><div class="dlg"></div></dialog>
 
-<script src="js/config.js?v=2"></script>
+<script src="js/config.js?v=3"></script>
 <script src="js/peerjs.min.js"></script>
-<script src="js/icons.js?v=2"></script>
-<script src="js/engine.js?v=2"></script>
-<script src="js/room.js?v=2"></script>
-<script src="js/board.js?v=2"></script>
-<script src="js/ui.js?v=2"></script>
+<script src="js/icons.js?v=3"></script>
+<script src="js/engine.js?v=3"></script>
+<script src="js/room.js?v=3"></script>
+<script src="js/board.js?v=3"></script>
+<script src="js/ui.js?v=3"></script>
 </body>
 </html>

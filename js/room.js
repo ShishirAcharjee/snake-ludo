@@ -27,7 +27,7 @@
         this.code = saved.code; this.opts = saved.opts; this.S = saved.S; this.seats = saved.seats;
         this.seats.forEach(s => { if (s.kind === 'remote') { s.online = false; s.offAt = Date.now(); } });
       } else {
-        this.code = random(CODE_LEN, ALPHABET); this.opts = { tokens: 4 }; this.S = null;
+        this.code = random(CODE_LEN, ALPHABET); this.opts = { tokens: 4, capture: false }; this.S = null;
         this.seats = [{ kind: 'host', name: cleanName(name) || 'Player 1', look: 0, online: true }];
       }
       this.beat = setInterval(() => this.heartbeat(), PING);

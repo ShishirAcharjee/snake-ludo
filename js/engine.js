@@ -4,7 +4,6 @@
   'use strict';
 
   const GOAL = 100;
-  const TRIES = 3;   // rolls you get per turn while none of your tokens are out
 
   // Cell 1 is bottom-left; rows run back and forth up to 100 at top-left.
   const PATH = [null];
@@ -79,14 +78,16 @@
   function create(players, opts, rng) {
     rng = rng || Math.random;
     const S = {
-      opts: { tokens: opts.tokens }, cells: makeBoard(rng),
+      opts: { tokens: opts.tokens, capture: !!opts.capture }, cells: makeBoard(rng),
       players: players.map(p => ({ name: p.name, look: p.look, skip: false, tokens: Array.from({ length: opts.tokens }, () => ({ pos: 0, jail: false })) })),
-      cur: int(rng, 0, players.length - 1), turn: 0, phase: 'roll', die: 0, tries: 0, again: false, winner: -1
+      cur: int(rng, 0, players.length - 1), turn: 0, phase: 'roll', die: 0, again: false, winner: -1
     };
+    // Safe zones only mean something when tokens can be captured.
+    if (!S.opts.capture) for (const n in S.cells) if (S.cells[n].t === 'safe') delete S.cells[n];
     begin(S);
     return S;
   }
-  function begin(S) { S.turn++; S.phase = 'roll'; S.die = 0; S.tries = 0; S.again = false; }
+  function begin(S) { S.turn++; S.phase = 'roll'; S.die = 0; S.again = false; }
 
   const canMove = (t, d) => (t.pos === 0 ? d === 6 : t.pos < GOAL && (!t.jail || d === 1));
   const movable = (S, p, d) => S.players[p].tokens.map((t, i) => (canMove(t, d) ? i : -1)).filter(i => i >= 0);
@@ -109,11 +110,6 @@
     S.again = d === 6;
     const m = movable(S, p, d);
     if (!m.length) {
-      if (me.tokens.every(t => t.pos === 0 || t.pos === GOAL) && ++S.tries < TRIES) {
-        say(G, 'No 6 yet. ' + (TRIES - S.tries === 1 ? 'One more try!' : 'Try again!'));
-        G.ev.push({ e: 'again', p: p }); S.phase = 'roll';
-        return;
-      }
       say(G, me.tokens.some(t => t.jail) ? 'No move. Roll a 1 to leave jail.' : 'No 6 this time.');
       return finish(G);
     }
@@ -153,7 +149,7 @@
       else if (c.t === 'jail') { t.jail = true; card('jail', 'Roll a 1 to get out.'); G.ev.push({ e: 'lock', p: p, t: i }); }
       else if (c.t === 'bomb') { me.skip = true; card('bomb', me.name + ' misses the next turn!'); }
     }
-    if (!isSafe(S, t.pos)) S.players.forEach((pl, pi) => {
+    if (S.opts.capture && !isSafe(S, t.pos)) S.players.forEach((pl, pi) => {
       if (pi !== p) pl.tokens.forEach((o, oi) => {
         if (o.pos !== t.pos) return;
         o.pos = 0; o.jail = false;
@@ -185,7 +181,7 @@
     let v = t.pos / 25 + (t.jail ? 8 : 0) - (isSafe(S, t.pos) ? 2 : 0);
     if (c) v += c.to ? c.to - to : { star: 7, safe: 5, boost: 3, jail: -12, hole: -16, bomb: -8 }[c.t];
     const end = c && c.to ? c.to : c && c.t === 'boost' ? to + 3 : to;
-    if (!isSafe(S, end) && !(c && c.t === 'hole')) S.players.forEach((pl, pi) => { if (pi !== p) pl.tokens.forEach(o => { if (o.pos === end) v += 8 + end / 5; }); });
+    if (S.opts.capture && !isSafe(S, end) && !(c && c.t === 'hole')) S.players.forEach((pl, pi) => { if (pi !== p) pl.tokens.forEach(o => { if (o.pos === end) v += 8 + end / 5; }); });
     return v;
   }
   function bot(S, p) {

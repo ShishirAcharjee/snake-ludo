@@ -14,8 +14,9 @@ Open **Settings → Pages**. Under **Branch** pick `main` and `/ (root)`, then *
 
 - **Create a room**, then send friends the code or the invite link.
 - Short on people? The host can add computer players, or more players sharing the same device.
-- Choose 1, 2 or 4 tokens each for a quick, medium or full game.
-- Tap the corners icon for **full screen**. On Android a rotate button appears next to it. On iPhone, use **Share → Add to Home Screen** and open the game from there.
+- Choose 1, 2 or 4 tokens each for a quick, medium or full game, and whether players can capture each other.
+- The start page explains the rules and every cell in Bangla.
+- Tap the corners icon for **full screen**. On Android, the menu then offers **Rotate screen**. On iPhone, use **Share → Add to Home Screen** and open the game from there.
 - The host's browser runs the game, so **the host must keep the page open**.
 - If someone drops out or refreshes, they can rejoin with the same code in the same browser. The computer plays for them in the meantime, and also for anyone idle for 60 seconds.
 
@@ -41,10 +42,10 @@ After changing the rules in `js/engine.js`, run the checks:
 node tests/engine.test.js && node tests/simulate.js
 ```
 
-When you change a script or the stylesheet, raise the `?v=2` number in `index.html` so players' browsers load the new version.
+When you change a script or the stylesheet, raise the `?v=3` number in `index.html` so players' browsers load the new version.
 
 ## Credits
 
 - Icons: [game-icons.net](https://game-icons.net) by Lorc, Delapouite and contributors, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 - Networking: [PeerJS](https://peerjs.com), MIT
-- Font: Baloo 2, SIL Open Font License
+- Fonts: Baloo 2 and Baloo Da 2, SIL Open Font License

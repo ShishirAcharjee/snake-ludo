@@ -16,6 +16,18 @@
   const show = s => { ['home', 'lobby', 'game'].forEach(x => { $(x).hidden = x !== s; }); };
   const mine = p => !!lobby && lobby.mine.indexOf(p) >= 0;
 
+  // What each cell does, in Bangla: shown on the start page, in the help and in the pop-ups.
+  const BN = {
+    snake: ['সাপ', 'সাপের মুখে পড়লে লেজের ঘরে নেমে যাবে।'],
+    balloon: ['বেলুন', 'বেলুনে চড়ে তীর চিহ্নের ঘরে উঠে যাবে।'],
+    jail: ['জেল', 'জেলে আটকে যাবে। ডাইসে ১ উঠলে তবেই ছাড়া পাবে।'],
+    hole: ['ব্ল্যাক হোল', 'পেছনের যেকোনো একটি ঘরে টেনে নিয়ে যাবে।'],
+    star: ['লাকি স্টার', 'আরও একবার ডাইস চালার সুযোগ পাবে।'],
+    boost: ['স্পিড বুস্ট', 'এক লাফে আরও ৩ ঘর এগিয়ে যাবে।'],
+    bomb: ['বোমা', 'বোমা ফাটবে! পরের দান খেলতে পারবে না।'],
+    safe: ['নিরাপদ ঘর', 'এখানে কেউ তোমার গুটি কাটতে পারবে না। গুটি কাটা চালু থাকলে এই ঘর থাকে।']
+  };
+
   /* ---------- sound ---------- */
   let audio = null, soundOn = R.store.get(localStorage, 'sl-sound') !== false;
   function tone(f, t, len, type, vol, to) {
@@ -32,7 +44,7 @@
     win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * .13, .28))
   };
   addEventListener('pointerdown', () => { const A = self.AudioContext || self.webkitAudioContext; if (!audio && A) audio = new A(); if (audio && audio.state === 'suspended') audio.resume(); }, { passive: true });
-  const drawSound = () => { $('sound').setAttribute('aria-pressed', soundOn); $('sound').title = soundOn ? 'Sound is on' : 'Sound is off'; };
+  const drawSound = () => { $('sound').setAttribute('aria-pressed', soundOn); $('soundText').textContent = soundOn ? 'Sound on' : 'Sound off'; };
   $('sound').onclick = () => { soundOn = !soundOn; R.store.set(localStorage, 'sl-sound', soundOn); drawSound(); };
   drawSound();
 
@@ -51,7 +63,7 @@
     if (!n) { note('Type your name first.'); $('name').focus(); return ''; }
     R.store.set(localStorage, 'sl-name', n); note(''); return n;
   }
-  function reset() { run++; queue = []; playing = false; lobby = V = final = null; sent = false; clearInterval(clock); $('label').hidden = true; ['over', 'guide'].forEach(d => { if ($(d).open) $(d).close(); }); }
+  function reset() { run++; queue = []; playing = false; lobby = V = final = null; sent = false; clearInterval(clock); $('label').hidden = true; ['over', 'guide', 'menu'].forEach(d => { if ($(d).open) $(d).close(); }); }
   function enter(make) {
     reset(); $('net').hidden = true;
     let r = null;
@@ -79,7 +91,7 @@
     show('home'); note(why);
   }
   $('lobbyLeave').onclick = () => leave();
-  $('gameLeave').onclick = () => { if (confirm(room && room.isHost && lobby.seats.some(s => s.kind === 'remote') ? 'You are hosting. Leaving ends the game for everyone. Leave?' : 'Leave this game?')) leave(); };
+  $('gameLeave').onclick = () => { $('menu').close(); if (confirm(room && room.isHost && lobby.seats.some(s => s.kind === 'remote') ? 'You are hosting. Leaving ends the game for everyone. Leave?' : 'Leave this game?')) leave(); };
 
   /* ---------- connection messages ---------- */
   let netState = '';
@@ -110,7 +122,8 @@
     lobby.seats.forEach((s, i) => ul.append(h('li', {}, face(s), s.name, h('span', { className: 'kind' }, mine(i) && s.kind !== 'local' ? 'You' : KIND[s.kind]),
       host && i > 0 && h('button', { type: 'button', 'aria-label': 'Remove ' + s.name, onclick: () => room.remove(i) }, '×'))));
     document.querySelectorAll('[name=tokens]').forEach(r => { r.checked = +r.value === lobby.opts.tokens; });
-    $('optTokens').disabled = !host;
+    document.querySelectorAll('[name=capture]').forEach(r => { r.checked = !!+r.value === !!lobby.opts.capture; });
+    $('optTokens').disabled = $('optCapture').disabled = !host;
     const n = lobby.seats.length;
     $('start').disabled = n < 2; $('addBot').disabled = $('addLocal').disabled = n >= R.MAX;
     $('startNote').textContent = host ? (n < 2 ? 'Invite a friend or add a computer player.' : '') : 'Waiting for ' + lobby.seats[0].name + ' to start the game…';
@@ -119,6 +132,7 @@
   $('addLocal').onclick = () => { const n = prompt('Name of the player sharing this device:'); if (n !== null) room.addLocal(n); };
   $('start').onclick = () => room.start();
   document.querySelectorAll('[name=tokens]').forEach(r => { r.onchange = () => room.setOpts({ tokens: +r.value }); });
+  document.querySelectorAll('[name=capture]').forEach(r => { r.onchange = () => room.setOpts({ capture: !!+r.value }); });
   $('share').onclick = async () => {
     const url = location.href.split('#')[0] + '#' + lobby.code, b = $('share');
     let ok = true;
@@ -188,7 +202,7 @@
         break;
       case 'out': T.pos = 1; board.speed(300); board.place(V); SFX.good(); drawPlayers(); tell(P.name + ' brings a token out!'); await wait(550); break;
       case 'fly': { const ms = calmMotion ? 60 : FLY[e.how]; board.speed(ms); T.pos = e.to; board.place(V); await wait(ms + 120); break; }
-      case 'card': SFX[GOOD[e.type] ? 'good' : 'bad'](); tell(P.name + ': ' + E.CELLS[e.type].name, e.text); await label(E.CELLS[e.type].name, e.type, e.text, 1500); break;
+      case 'card': SFX[GOOD[e.type] ? 'good' : 'bad'](); tell(P.name + ': ' + E.CELLS[e.type].name, e.text); await label(BN[e.type][0], e.type, BN[e.type][1], 2100); break;
       case 'capture': SFX.bad(); T.pos = 0; T.jail = false; board.place(V); drawPlayers(); tell(e.text, 'Back to the start.'); await wait(1400); break;
       case 'home': SFX.good(); drawPlayers(); tell(e.text); await wait(900); board.arriving = ''; board.place(V); break;
       case 'say': tell(e.text); await wait(1000); break;
@@ -200,12 +214,14 @@
   }
   async function label(title, pic, text, ms) {
     const l = $('label'), me = run; l.hidden = true; l.getBoundingClientRect(); l.textContent = '';
-    l.append(icon(pic, 52), h('div', {}, h('strong', {}, title), h('span', {}, text)));
+    l.append(icon(pic, 52), h('div', {}, h('strong', { lang: 'bn' }, title), h('span', { lang: 'bn' }, text)));
     l.hidden = false; await wait(ms); if (me === run) l.hidden = true;
   }
 
   /* ---------- players, dice, choices ---------- */
-  const board = new Board($('board'));
+  const board = new Board($('board')), stage = document.querySelector('.stage');
+  const fit = () => board.fit(stage.clientWidth, stage.clientHeight);
+  if (self.ResizeObserver) new ResizeObserver(fit).observe(stage); else addEventListener('resize', fit);
   const color = i => LOOKS[V.players[i].look].color;
   function drawPlayers() {
     const ul = $('players'); ul.textContent = '';
@@ -229,7 +245,7 @@
   function drawDock() {
     const me = V.cur, P = V.players[me], my = mine(me) && !playing && !sent && V.phase !== 'over', ch = $('choices');
     ch.textContent = ''; clearInterval(clock); board.onToken = null;
-    $('dock').classList.toggle('mine', my); $('dock').style.setProperty('--c', color(me));
+    $('dock').classList.toggle('mine', my); $('dock').classList.toggle('picking', my && V.phase === 'move'); $('dock').style.setProperty('--c', color(me));
     const can = [], ready = my && V.phase === 'roll';
     if (!playing) {
       const who = lobby && lobby.mine.length > 1 ? P.name + ', ' : '', up = s => (who ? who + s : s[0].toUpperCase() + s.slice(1));
@@ -242,7 +258,7 @@
           const t = P.tokens[i]; if (t.pos) can.push(i);
           const key = t.pos + (t.jail ? 'j' : ''); if (seen[key]) return; seen[key] = 1;
           const to = t.pos ? Math.min(E.GOAL, t.pos + V.die) : 1, c = V.cells[to];
-          ch.append(h('button', { type: 'button', className: 'pick', onclick: () => act({ a: 'move', t: i }), 'aria-label': t.pos ? 'Move from ' + t.pos + ' to ' + to + (c ? ', ' + E.CELLS[c.t].name : '') : 'Bring a token out' }, t.pos ? t.pos + ' → ' + (to === E.GOAL ? 'Home' : to) : 'Bring out', t.pos && c ? icon(c.t, 22) : null));
+          ch.append(h('button', { type: 'button', className: 'pick', onclick: () => act({ a: 'move', t: i }), 'aria-label': t.pos ? 'Move from ' + t.pos + ' to ' + to + (c ? ', ' + E.CELLS[c.t].name : '') : 'Bring a token out' }, h('span', {}, t.pos ? t.pos + '→' + (to === E.GOAL ? '100' : to) : 'New'), t.pos && c ? icon(c.t, 18) : null));
         });
         board.onToken = i => act({ a: 'move', t: i });
       }
@@ -268,14 +284,16 @@
   }
 
   /* ---------- help ---------- */
-  for (const t in E.CELLS) $('cellList').append(h('div', {}, icon(t, 34), h('dt', {}, E.CELLS[t].name), h('dd', {}, E.CELLS[t].rule)));
-  document.querySelectorAll('[data-guide]').forEach(b => { b.onclick = () => { $('guide').showModal(); $('guide').scrollTop = 0; }; });
-  $('guide').addEventListener('click', e => { if (e.target === $('guide')) $('guide').close(); });
+  document.querySelectorAll('.cellList').forEach(l => { for (const t in BN) l.append(h('div', {}, icon(t, 36), h('dt', {}, BN[t][0]), h('dd', {}, BN[t][1]))); });
+  document.querySelector('#guide .rules').append(...Array.from(document.querySelector('#home .rules').children, n => n.cloneNode(true)));
+  document.querySelectorAll('[data-guide]').forEach(b => { b.onclick = () => { if ($('menu').open) $('menu').close(); $('guide').showModal(); $('guide').scrollTop = 0; }; });
+  $('menuOpen').onclick = () => $('menu').showModal();
+  ['guide', 'menu'].forEach(id => $(id).addEventListener('click', e => { if (e.target === $(id)) $(id).close(); }));
   let tip = 0;
   board.onCell = n => {
     const o = V && V.cells[n]; if (!o || playing) return;
-    const l = $('label'); l.textContent = ''; l.append(icon(o.t, 52), h('div', {}, h('strong', {}, E.CELLS[o.t].name), h('span', {}, E.CELLS[o.t].rule)));
-    l.hidden = false; clearTimeout(tip); tip = setTimeout(() => { if (!playing) l.hidden = true; }, 2200);
+    const l = $('label'); l.textContent = ''; l.append(icon(o.t, 52), h('div', {}, h('strong', { lang: 'bn' }, BN[o.t][0]), h('span', { lang: 'bn' }, BN[o.t][1])));
+    l.hidden = false; clearTimeout(tip); tip = setTimeout(() => { if (!playing) l.hidden = true; }, 3000);
   };
 
   /* ---------- full screen and rotation ---------- */
@@ -291,11 +309,12 @@
   }
   $('full').hidden = installed;
   $('full').onclick = async () => {
-    if (!goFull) { $('iosTip').hidden = false; $('guide').showModal(); $('iosTip').scrollIntoView({ block: 'center' }); return; }
+    if (!goFull) { $('iosTip').hidden = false; $('menu').showModal(); return; }
     try { if (fullNow()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document); else await goFull.call(root); } catch (e) { /* refused */ }
     drawFull();
   };
   $('rotate').onclick = async () => {
+    $('menu').close();
     try { await turn.lock(innerWidth > innerHeight ? 'portrait' : 'landscape'); } catch (e) { $('rotate').hidden = true; $('sub').textContent = 'Turn your phone to rotate.'; }
   };
   ['fullscreenchange', 'webkitfullscreenchange'].forEach(e => document.addEventListener(e, drawFull));
