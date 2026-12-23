@@ -23,6 +23,14 @@
     jaw(up, [teeth([10, 30, 50, 70], 71, 14), 'M150 74V30Q132 20 118 28Q110 12 94 16Q80 21 78 36L20 50Q0 54 2 65Q4 73 18 74Z'], '#5fb546');
     el('circle', { cx: 97, cy: 32, r: 12, fill: '#fff', class: 'croc-line' }, up); el('circle', { cx: 92, cy: 33, r: 5.5, fill: '#14221d' }, up);
   }
+  // The whole crocodile, head on the left, lying across three cells. 300 wide by 88 high.
+  function longCroc(g) {
+    const part = (d, fill) => el('path', { d: d, fill: fill, class: 'croc-line' }, g);
+    [128, 196].forEach(x => part('M' + x + ' 62l-6 20q12 8 24 0l2 -20z', '#4b9c37'));
+    part('M84 36L100 24L112 34L126 18L140 31L154 16L168 30L182 17L194 31L207 21L218 35L230 28L240 41Q270 50 297 34Q284 66 236 68Q160 80 86 72Z', '#5fb546');
+    part('M88 58Q160 70 236 62L236 68Q160 82 86 74Z', '#4b9c37');
+    croc(el('g', { transform: 'translate(2 8) scale(.68)' }, g));
+  }
   function icon(name, size) {
     if (name === 'croc') { const c = el('svg', { viewBox: '-4 -14 158 122', width: size, height: size, 'aria-hidden': 'true', class: 'icon' }); croc(c); return c; }
     const s = el('svg', { viewBox: '0 0 512 512', width: size, height: size, 'aria-hidden': 'true', class: 'icon i-' + name });
@@ -36,12 +44,12 @@
       this.toks = {}; this.key = ''; this.arriving = '';
       svg.addEventListener('click', e => {
         const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 10, y = (e.clientY - r.top) / r.height * 10;
-        const t = e.target.closest('.tok.can');
+        const t = e.target.closest('.tok.can'), id = g => this.onToken(g.dataset.id);
         const n = E.PATH.findIndex(c => c && c.x === Math.floor(x) && c.y === Math.floor(y));
-        if (t && this.onToken) return this.onToken(+t.dataset.i);
+        if (t && this.onToken) return id(t);
         // A tap anywhere on a movable token's cell counts too: fingers are bigger than tokens.
         const near = Object.values(this.toks).find(g => g.classList.contains('can') && +g.dataset.pos === n);
-        if (near && this.onToken) return this.onToken(+near.dataset.i);
+        if (near && this.onToken) return id(near);
         if (this.onCell && n > 0) this.onCell(n);
       });
     }
@@ -57,9 +65,10 @@
       if (this.last) this.place(this.last[0], this.last[1]);
     }
     draw(cells) {
-      const key = JSON.stringify(cells);
-      if (key === this.key) return;
-      this.key = key; this.toks = {}; this.svg.textContent = '';
+      // The moving snake has layers of its own, so the rest stays put when it moves.
+      const key = JSON.stringify(cells, (k, v) => (v && v.t === 'roam' ? undefined : v));
+      if (key === this.key) return this.roam(cells);
+      this.key = key; this.lair = ''; this.toks = {}; this.svg.textContent = '';
       const g = el('g', {}, this.svg);
       const tall = H >= 124, wide = W >= 124, size = tall || wide ? 72 : 57;
       for (let n = 1; n <= E.GOAL; n++) {
@@ -69,23 +78,43 @@
           el('rect', { x: x + 5, y: y + 5, width: W - 10, height: H - 10, rx: 14, class: 'tile goal' }, g);
           el('text', { x: cx, y: cy - 2, class: 'num' }, g).textContent = 100;
           el('text', { x: cx, y: cy + 28, class: 'word' }, g).textContent = 'HOME';
-        } else if (o && o.t !== 'snake') {
+        } else if (o && o.t !== 'snake' && o.t !== 'roam' && o.t !== 'croc') {
           el('rect', { x: x + 5, y: y + 5, width: W - 10, height: H - 10, rx: 14, class: 'tile' }, g);
           const ix = cx + (wide ? 14 : 0), iy = cy + (tall ? 14 : wide ? 2 : 9);
-          if (o.t === 'croc') croc(el('g', { transform: 'translate(' + (cx - 40) + ' ' + (iy - 26) + ') scale(.52)' }, g));
-          else el('path', { d: ICONS[o.t], class: 'i-' + o.t, transform: 'translate(' + (ix - size / 2) + ' ' + (iy - size / 2) + ') scale(' + size / 512 + ')' }, g);
+          el('path', { d: ICONS[o.t], class: 'i-' + o.t, transform: 'translate(' + (ix - size / 2) + ' ' + (iy - size / 2) + ') scale(' + size / 512 + ')' }, g);
           el('text', { x: x + 13, y: y + 33, class: 'num small' }, g).textContent = n;
-        } else {
-          el('text', o ? { x: x + 8, y: y + 28, class: 'num small' } : { x: cx, y: cy + (n === 1 ? 4 : 15), class: 'num' }, g).textContent = n;
+        } else if (!o || o.t !== 'croc') {
+          el('text', o && o.t === 'snake' ? { x: x + 8, y: y + 28, class: 'num small' } : { x: cx, y: cy + (n === 1 ? 4 : 15), class: 'num' }, g).textContent = n;
           if (n === 1) el('text', { x: cx, y: cy + 32, class: 'word' }, g).textContent = 'START';
         }
       }
-      const over = el('g', { class: 'over' }, this.svg);
       const nums = Object.keys(cells).map(Number);
+      nums.filter(n => cells[n].t === 'croc' && cells[n].at === n).forEach(n => {
+        const a = E.PATH[n - 1].x, x = Math.min(a, E.PATH[n + 1].x) * W, y = E.PATH[n].y * H, k = Math.min((3 * W - 24) / 300, (H - 24) / 88), sx = Math.min((3 * W - 24) / 300, k * 1.35);
+        el('rect', { x: x + 5, y: y + 5, width: 3 * W - 10, height: H - 10, rx: 14, class: 'tile' }, g);
+        // It faces whoever is coming.
+        longCroc(el('g', { transform: 'translate(' + (x + 1.5 * W) + ' ' + (y + H - 8 - 88 * k) + ') scale(' + (a * W === x ? sx : -sx) + ' ' + k + ') translate(-150 0)' }, g));
+        [n - 1, n, n + 1].forEach(m => { el('text', { x: E.PATH[m].x * W + 13, y: y + 33, class: 'num small halo' }, g).textContent = m; });
+      });
+      this.den = el('g', {}, this.svg);
+      const over = el('g', { class: 'over' }, this.svg);
       nums.filter(n => cells[n].t === 'balloon').forEach(n => this.rope(over, n, cells[n].to));
       nums.filter(n => cells[n].t === 'snake').forEach((n, i) => this.snake(over, n, cells[n].to, SKINS[i % SKINS.length]));
+      this.roamer = el('g', { class: 'over' }, this.svg);
       this.layer = el('g', {}, this.svg);
+      this.roam(cells);
     }
+    roam(cells) {
+      const n = Object.keys(cells).map(Number).find(k => cells[k].t === 'roam'), lair = n ? n + '>' + cells[n].to : '';
+      if (lair === this.lair) return;
+      this.lair = lair; this.den.textContent = this.roamer.textContent = ''; this.roamer.classList.remove('gone');
+      if (!n) return;
+      const c = E.PATH[n];
+      el('rect', { x: c.x * W, y: c.y * H, width: W, height: H, class: 'cell c' + (c.x + c.y * 2) % 5 }, this.den);
+      el('text', { x: c.x * W + 8, y: c.y * H + 28, class: 'num small' }, this.den).textContent = n;
+      this.snake(this.roamer, n, cells[n].to, ['#33254f', '#ff4f9a']);
+    }
+    vanish() { this.roamer.classList.add('gone'); }
     rope(g, a, b) {
       const p = at(a), q = at(b), L = Math.hypot(q.x - p.x, q.y - p.y), f = 46 / L, e = 44 / L;
       const d = 'M' + (p.x + (q.x - p.x) * f) + ' ' + (p.y + (q.y - p.y) * f) + 'L' + (q.x - (q.x - p.x) * e) + ' ' + (q.y - (q.y - p.y) * e);
@@ -112,7 +141,7 @@
       el('path', { d: 'M-24 -13C-12 -31 18 -29 29 -11C34 -4 34 4 29 11C18 29 -12 31 -24 13Z', class: 'sk', fill: skin[0], stroke: skin[1] }, h);
       [-1, 1].forEach(k => { el('circle', { cx: 6, cy: 12 * k, r: 9, fill: '#fff' }, h); el('circle', { cx: 9, cy: 12 * k, r: 4.5, fill: '#14221d' }, h); });
     }
-    // Put every token where the state says. can: indexes of the current player's tokens that may be tapped.
+    // Put every token where the state says. can: ids ('player.token') of the tokens that may be tapped.
     place(S, can) {
       this.last = [S, can];
       this.draw(S.cells);
@@ -125,17 +154,17 @@
         const st = stacks[t.pos], n = st.length, j = st.indexOf(id), c = at(t.pos);
         let x = c.x, y = c.y, k = 1;
         if (n > 1) { k = n > 4 ? .48 : n > 2 ? .6 : .72; const a = j / n * 2 * Math.PI - Math.PI / 2 - (n === 2 ? Math.PI / 4 : 0), r = n > 4 ? 31 : 25; x += Math.cos(a) * r; y += Math.sin(a) * r; }
-        if (!g) { g = this.toks[id] = this.token(pl, id, i); g.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(.1)'; this.layer.appendChild(g); g.getBoundingClientRect(); }
+        if (!g) { g = this.toks[id] = this.token(pl, id); g.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(.1)'; this.layer.appendChild(g); g.getBoundingClientRect(); }
         g.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + k + ')';
         g.dataset.pos = t.pos;
-        g.classList.toggle('can', S.cur === p && !!can && can.indexOf(i) >= 0);
+        g.classList.toggle('can', !!can && can.indexOf(id) >= 0);
         g.classList.toggle('stuck', !!t.stuck); g.classList.toggle('armed', !!t.sword);
       }));
       for (const id in this.toks) if (!live[id]) { this.toks[id].remove(); delete this.toks[id]; }
       if (can && can.length) Object.values(this.toks).forEach(g => { if (g.classList.contains('can')) this.layer.appendChild(g); });
     }
-    token(pl, id, i) {
-      const g = el('g', { class: 'tok', 'data-i': i }), b = el('g', { class: 'bob' }, g);
+    token(pl, id) {
+      const g = el('g', { class: 'tok', 'data-id': id }), b = el('g', { class: 'bob' }, g);
       el('circle', { r: 42, class: 'pulse' }, b);
       el('ellipse', { cy: 7, rx: 35, ry: 35, class: 'shade' }, b);
       el('circle', { r: 35, class: 'rim' }, b);

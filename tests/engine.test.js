@@ -49,6 +49,24 @@ const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
   again(S); const ev = roll(S, 0, 2); assert.equal(t.pos, 50); assert(!t.sword); assert(ev.some(e => e.e === 'fight' && e.win));
   again(S); t.pos = 49; roll(S, 0, 1); assert(t.pos <= 25);
 }
+{ // the curse: pick a rival, their front token goes 20 back
+  const S = game(3, 2, { 40: { t: 'curse' } }), [a, b, c] = S.players.map(p => p.tokens); S.opts.capture = false;
+  a[0].pos = 38; roll(S, 0, 2); assert.equal(S.cur, 1);   // nobody to curse yet
+  again(S); a[0].pos = 38; b[0].pos = 30; b[1].pos = 66; b[1].stuck = true; roll(S, 0, 2);
+  assert.equal(b[1].pos, 46); assert(!b[1].stuck); assert.equal(b[0].pos, 30); assert.equal(S.cur, 1);   // only one rival: no question
+  again(S); a[0].pos = 38; c[0].pos = 12; c[1].pos = 100; roll(S, 0, 2);
+  assert.equal(S.phase, 'curse'); assert.equal(S.cur, 0);
+  for (const bad of [{ a: 'curse', p: 0 }, { a: 'curse', p: 9 }, { a: 'curse' }, { a: 'roll' }, { a: 'move', t: 0 }]) assert.equal(E.act(S, 0, bad), null);
+  E.act(S, 0, { a: 'curse', p: 2 }); assert.equal(c[0].pos, 1); assert.equal(c[1].pos, 100); assert.equal(S.phase, 'roll'); assert.equal(S.cur, 1);
+}
+{ // the moving snake moves after every 3 full rounds, and not in between
+  const S = E.create([{ name: 'a' }, { name: 'b' }, { name: 'c' }], { tokens: 1 }), at = [];
+  for (let k = 1; k <= 27; k++) { S.players[S.cur].tokens[0].pos = 0; S.tries = 1; const ev = E.act(S, S.cur, { a: 'roll' }, () => .3); if (ev.some(e => e.e === 'roam')) at.push(k); }
+  assert.deepEqual(at, []);   // a stuck random source cannot place it, and must not hang
+  S.rounds = 0; S.cur = S.first;
+  for (let k = 1; k <= 27; k++) { S.cur = (S.first + k - 1) % 3; S.phase = 'roll'; S.tries = 1; S.players.forEach(p => { p.tokens[0].pos = 0; }); let n = 0; const ev = E.act(S, S.cur, { a: 'roll' }, () => (n++ ? Math.random() : .3)); if (ev.some(e => e.e === 'roam')) at.push(k); }
+  assert.deepEqual(at, [9, 18, 27]);
+}
 { // black hole always goes back; bomb skips exactly one turn
   const S = game(2, 1, { 50: { t: 'hole' }, 60: { t: 'bomb' } }), t = S.players[0].tokens[0], o = S.players[1].tokens[0]; o.pos = 70;
   for (let i = 0; i < 200; i++) { again(S); t.pos = 48; E.act(S, 0, { a: 'roll' }, (() => { let k = 0; return () => (k++ ? Math.random() : 0.2); })()); assert(t.pos >= 20 && t.pos <= 45, String(t.pos)); }

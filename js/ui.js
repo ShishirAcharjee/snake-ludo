@@ -19,9 +19,11 @@
   // What each cell does, in Bangla: shown on the start page, in the help and in the pop-ups.
   const BN = {
     snake: ['সাপ', 'সাপের মুখে পড়লে লেজের ঘরে নেমে যাবে।'],
+    roam: ['চলন্ত সাপ', 'এর মুখে পড়লেও লেজের ঘরে নেমে যাবে। এই সাপ প্রতি ৩ রাউন্ড পর পর নতুন জায়গায় চলে যায়।'],
     balloon: ['বেলুন', 'বেলুনে চড়ে তীর চিহ্নের ঘরে উঠে যাবে।'],
-    croc: ['কুমির', 'কুমির কামড় দিয়ে অনেক পেছনের ঘরে পাঠিয়ে দেবে। তলোয়ার থাকলে বেঁচে যাবে।'],
+    croc: ['কুমির', 'কুমির পাশাপাশি ৩টি ঘর জুড়ে থাকে। যেকোনোটিতে পড়লে কামড় দিয়ে অনেক পেছনে পাঠিয়ে দেবে। তলোয়ার থাকলে বেঁচে যাবে।'],
     sword: ['তলোয়ার', 'একটি তলোয়ার পাবে। এটি একবার কুমিরের হাত থেকে বাঁচাবে।'],
+    curse: ['অভিশাপ', '৪০ নম্বর ঘরে পড়লে অন্য একজন খেলোয়াড়কে বেছে নেবে। তার সবচেয়ে এগিয়ে থাকা গুটি ২০ ঘর পিছিয়ে যাবে।'],
     sand: ['চোরাবালি', 'চোরাবালিতে আটকে যাবে। বিজোড় সংখ্যা (১, ৩ বা ৫) উঠলে তবেই ছাড়া পাবে।'],
     hole: ['ব্ল্যাক হোল', 'পেছনের যেকোনো একটি ঘরে টেনে নিয়ে যাবে।'],
     star: ['লাকি স্টার', 'আরও একবার ডাইস চালার সুযোগ পাবে।'],
@@ -43,6 +45,8 @@
     step: () => tone(420, 0, .06), roll: () => { for (let i = 0; i < 5; i++) tone(180 + Math.random() * 160, i * .08, .05, 'square', .05); },
     good: () => [523, 659, 784].forEach((f, i) => tone(f, i * .08, .2)), bad: () => tone(330, 0, .5, 'sawtooth', .08, 80),
     turn: () => [660, 880].forEach((f, i) => tone(f, i * .1, .14)),
+    curse: () => { tone(330, 0, .5, 'sawtooth', .07, 110); tone(311, .3, .9, 'sine', .12, 80); },
+    hiss: () => { for (let i = 0; i < 6; i++) tone(2600 + Math.random() * 1800, i * .07, .06, 'sawtooth', .025); },
     slash: () => { tone(200, .5, .3, 'sawtooth', .06, 90); tone(1800, 1.25, .18, 'sawtooth', .08, 500); [523, 784, 1047].forEach((f, i) => tone(f, 1.7 + i * .1, .2)); },
     bite: () => { tone(200, .3, .4, 'sawtooth', .06, 90); tone(120, .95, .2, 'square', .12, 60); tone(700, 1.15, .7, 'sine', .12, 150); },
     win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * .13, .28))
@@ -192,7 +196,7 @@
   }
   const FLY = { slide: 900, float: 1000, dash: 400, warp: 600, throw: 900 };
   const PLACE = ['', '1st', '2nd', '3rd', '4th'];
-  const GOOD = { sword: 1, balloon: 1, star: 1, boost: 1 };
+  const GOOD = { curse: 1, sword: 1, balloon: 1, star: 1, boost: 1 };
   async function show1(e, me) {
     const P = e.p != null ? V.players[e.p] : null, T = P && e.t != null ? P.tokens[e.t] : null;
     const tell = (a, b) => { $('status').textContent = a; $('sub').textContent = b || ''; };
@@ -221,6 +225,15 @@
         if (e.win) { T.sword = false; board.place(V); }
         break;
       }
+      case 'curse': {
+        const n = (e.from - e.to).toLocaleString('bn-BD');
+        SFX.curse(); tell(V.players[e.by].name + ' curses ' + P.name + '!', 'Back from ' + e.from + ' to ' + e.to + '.');
+        await label(BN.curse[0], 'curse', P.name + ' ' + n + ' ঘর পিছিয়ে গেল!', 2100); if (me !== run) return;
+        const ms = calmMotion ? 60 : 900; board.speed(ms); T.pos = e.to; T.stuck = false; board.place(V); await wait(ms + 120); break;
+      }
+      case 'roam':
+        tell('The moving snake is on the move!', 'Now on ' + e.head + ', down to ' + e.to + '.'); SFX.hiss(); board.vanish(); await wait(500); if (me !== run) return;
+        delete V.cells[e.from]; V.cells[e.head] = { t: 'roam', to: e.to }; board.place(V); await wait(1200); break;
       case 'free': T.stuck = false; board.place(V); tell(e.text); await wait(600); break;
       case 'turn': V.cur = e.p; drawPlayers(); if (mine(e.p)) SFX.turn(); break;
       case 'finish':
@@ -262,22 +275,30 @@
   function drawDock() {
     const me = V.cur, P = V.players[me], my = mine(me) && !playing && !sent && V.phase !== 'over', ch = $('choices');
     ch.textContent = ''; clearInterval(clock); board.onToken = null;
-    $('dock').classList.toggle('mine', my); $('dock').classList.toggle('picking', my && V.phase === 'move'); $('dock').style.setProperty('--c', color(me));
+    $('dock').classList.toggle('mine', my); $('dock').classList.toggle('picking', my && V.phase !== 'roll'); $('dock').style.setProperty('--c', color(me));
     const can = [], ready = my && V.phase === 'roll';
     if (!playing) {
       const who = lobby && lobby.mine.length > 1 ? P.name + ', ' : '', up = s => (who ? who + s : s[0].toUpperCase() + s.slice(1));
       let title = P.name + '’s turn', sub = '';
       if (V.phase === 'over') title = 'Game over';
       else if (ready) { title = up('your turn!'); sub = V.tries ? 'No 6 yet. Try ' + (V.tries + 1) + ' of ' + E.TRIES : 'Tap the dice to roll'; }
-      else if (my) {
+      else if (my && V.phase === 'curse') {
+        title = up('curse someone'); sub = 'Who gets the curse?';
+        const cast = p => act({ a: 'curse', p: p });
+        E.victims(V, me).forEach(v => {
+          const o = V.players[v.p]; can.push(v.p + '.' + v.t);
+          ch.append(h('button', { type: 'button', className: 'pick victim', style: '--c:' + color(v.p), onclick: () => cast(v.p), 'aria-label': 'Curse ' + o.name + ': from ' + v.from + ' to ' + v.to }, face(o), v.from + '→' + v.to));
+        });
+        board.onToken = id => cast(+id.split('.')[0]);
+      } else if (my) {
         title = up('pick a token'); const seen = {};
         E.movable(V, me, V.die).forEach(i => {
-          const t = P.tokens[i]; if (t.pos) can.push(i);
+          const t = P.tokens[i]; if (t.pos) can.push(me + '.' + i);
           const key = t.pos + (t.stuck ? 'q' : '') + (t.sword ? 's' : ''); if (seen[key]) return; seen[key] = 1;
           const to = t.pos ? Math.min(E.GOAL, t.pos + V.die) : 1, c = V.cells[to];
           ch.append(h('button', { type: 'button', className: 'pick', onclick: () => act({ a: 'move', t: i }), 'aria-label': t.pos ? 'Move from ' + t.pos + ' to ' + to + (c ? ', ' + E.CELLS[c.t].name : '') : 'Bring a token out' }, h('span', {}, t.pos ? t.pos + '→' + (to === E.GOAL ? '100' : to) : 'New'), t.pos && c ? icon(c.t, 18) : null));
         });
-        board.onToken = i => act({ a: 'move', t: i });
+        board.onToken = id => act({ a: 'move', t: +id.split('.')[1] });
       }
       drawDie(V.die || lastDie, V.die ? 'shown' : '');
       $('status').textContent = title; $('sub').textContent = sub;
