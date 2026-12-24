@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Snake Ludo</string>
+    <string name="room_channel">Open room</string>
+    <string name="room_open">Your room is still open</string>
+    <string name="room_back">Tap to go back to the game.</string>
+    <string name="webview_title">One update needed</string>
+    <string name="webview_text">Snake Ludo uses Android System WebView, and the one on this phone is too old or not working. Update it in the Play Store, then open the game again.</string>
+    <string name="webview_update">Update</string>
+</resources>

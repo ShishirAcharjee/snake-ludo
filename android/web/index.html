@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Snake Ludo</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<!-- The Android app's own page. js/ui.js finds its parts by id, so the ids match the website's index.html. -->
+<div id="scene" aria-hidden="true"></div>
+
+<main id="home" class="screen">
+  <header class="top">
+    <div class="me"><span id="meFace" class="coin" aria-hidden="true"></span><input id="name" maxlength="14" placeholder="Your name" aria-label="Your name" autocomplete="off" enterkeyhint="done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19z"/></svg></div>
+    <button type="button" class="round" id="homeSound" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" class="solid"/><path class="on" d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
+    <button type="button" class="round" id="openRules" aria-label="Rules"><svg viewBox="0 0 24 24"><path d="M8.500 9a3.500 3.500 0 1 1 5 3.200c-1 .5-1.500 1.100-1.500 2.300M12 18.500v.1"/></svg></button>
+    <button type="button" class="round" id="quit" aria-label="Quit"><svg viewBox="0 0 24 24"><path d="M12 3.500v8M7 6.500a7.500 7.500 0 1 0 10 0"/></svg></button>
+  </header>
+  <h1 aria-label="Snake Ludo"><span aria-hidden="true"><i>S</i><i>N</i><i>A</i><i>K</i><i>E</i></span><span aria-hidden="true"><i>L</i><i>U</i><i>D</i><i>O</i></span></h1>
+  <div id="worlds" aria-hidden="true"></div>
+  <form id="entry" autocomplete="off">
+    <fieldset id="homeEnvs" class="envs"><legend>Choose a board</legend></fieldset>
+    <p id="homeMsg" class="msg" role="alert"></p>
+    <button type="button" id="playHere" class="btn main big">Play on this phone<small>With the computer or friends beside you</small></button>
+    <div class="row">
+      <button type="submit" id="create" class="btn">Create room</button>
+      <button type="button" id="openJoin" class="btn">Join room</button>
+    </div>
+    <dialog id="joinBox"><div class="dlg">
+      <h2>Join a room</h2>
+      <label for="code">Type the 5-character code your friend sent you.</label>
+      <input id="code" maxlength="5" placeholder="ABC23" autocapitalize="characters" autocomplete="off" spellcheck="false" enterkeyhint="go">
+      <div id="joinMsg"></div>
+      <button type="button" id="join" class="btn main">Join</button>
+    </div></dialog>
+  </form>
+  <dialog id="rulesBox" class="page"><div class="dlg">
+    <header class="top"><button type="button" class="round" data-close aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7l7 7"/></svg></button><h2 lang="bn">খেলার নিয়ম</h2></header>
+    <section id="learn" lang="bn">
+      <fieldset id="ruleEnvs" class="tabs" aria-label="কোন বোর্ডের নিয়ম দেখবে"></fieldset>
+      <ul class="how rules">
+        <li>ডাইসে <b>৬</b> উঠলে তোমার গুটি বের হবে, আর আরও একবার ডাইস চালতে পারবে।</li>
+        <li>গুটি বাইরে না থাকলে ৬ তোলার জন্য প্রতি দানে <b>২</b> বার সুযোগ পাবে।</li>
+        <li>গুটি বাইরে থাকলে প্রতি দানে একবার ডাইস চালবে।</li>
+        <li>সবার আগে গুটি <b>১০০</b> নম্বর ঘরে নিতে পারলে প্রথম!</li>
+        <li>৬ উঠে <span class="mouth">সাপের</span> মুখে পড়লেও সাপ কামড়াবে। তবে ৬-এর জন্য আরও একবার ডাইস চালতে পারবে।</li>
+        <li>১০০-তে পৌঁছাতে ঠিক সংখ্যাটি লাগবে। যেমন ৯৭ নম্বর ঘরে থাকলে ৩ উঠলে পৌঁছাবে, ৩-এর বেশি উঠলে চাল দেওয়া যাবে না।</li>
+        <li>কেউ জিতলেও খেলা থামবে না। শুধু একজন বাকি থাকা পর্যন্ত অন্যরা খেলতে থাকবে।</li>
+      </ul>
+      <h2>কোন ঘরে কী হয়</h2>
+      <dl class="cellList"></dl>
+    </section>
+    <p class="hint credit">Icons: game-icons.net, CC BY 3.0</p>
+  </div></dialog>
+</main>
+
+<main id="lobby" class="screen" hidden>
+  <header class="top"><button type="button" class="round" id="lobbyLeave" aria-label="Leave room"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7l7 7"/></svg></button><h2 id="lobbyTitle">Room</h2></header>
+  <div class="scroll">
+  <div class="card ticket online">
+    <p>Room code</p>
+    <p id="lobbyCode"></p>
+    <button type="button" class="btn main" id="share">Send invite</button>
+    <p id="lobbyNet" class="hint" role="status"></p>
+  </div>
+  <div class="card">
+    <h2>Players</h2>
+    <ul id="seats"></ul>
+    <div class="row hostonly">
+      <button type="button" class="btn slim" id="addBot">Add computer</button>
+      <button type="button" class="btn slim" id="addLocal">Add friend here</button>
+    </div>
+  </div>
+  <div class="card">
+    <fieldset id="optEnv" class="envs"><legend>Board</legend></fieldset>
+  </div>
+  </div>
+  <div class="go">
+    <p id="startNote" role="status"></p>
+    <button type="button" id="start" class="btn main big hostonly">Start game</button>
+  </div>
+</main>
+
+<main id="game" class="screen" hidden>
+  <div class="stage">
+    <svg id="board" role="img" aria-label="Game board. Tap a cell to see its name."></svg>
+    <div id="label" role="status" hidden></div>
+  </div>
+  <header class="bar">
+    <button type="button" class="round" id="menuOpen" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+    <ul id="players" aria-label="Players"></ul>
+    <button type="button" id="full" aria-label="Full screen"></button>
+  </header>
+  <section id="dock" aria-label="Your move">
+    <button type="button" id="die" aria-label="Roll the dice"></button>
+    <div class="talk">
+      <p id="status" role="status"></p>
+      <p id="sub"></p>
+      <div id="choices"></div>
+    </div>
+  </section>
+</main>
+
+<div id="net" role="alert" hidden></div>
+<div id="confetti" aria-hidden="true"></div>
+
+<dialog id="menu"><div class="dlg">
+  <p class="room online">Room <b id="gameCode"></b></p>
+  <div class="items">
+    <button type="button" id="sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" class="solid"/><path class="on" d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg><span id="soundText">Sound on</span></button>
+    <button type="button" id="buzz"><svg viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="1.800"/><path d="M4.500 9v6M19.500 9v6"/></svg><span></span></button>
+    <button type="button" id="rotate" hidden></button><button type="button" id="turnScreen"><svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="13" rx="1.600"/><path d="M4 13a8.500 8.500 0 0 0 8 8M4 13l-2 3M4 13l3 2"/></svg>Rotate screen</button>
+    <button type="button" data-guide><svg viewBox="0 0 24 24"><path d="M8.500 9a3.500 3.500 0 1 1 5 3.200c-1 .5-1.500 1.100-1.500 2.300M12 18.500v.1"/></svg><span lang="bn">খেলার নিয়ম</span></button>
+    <button type="button" id="gameLeave"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>Leave game</button>
+  </div>
+  <p id="iosTip" hidden></p>
+  <form method="dialog"><button class="btn main">Back to game</button></form>
+</div></dialog>
+<dialog id="guide"><div class="dlg" lang="bn">
+  <h2>খেলার নিয়ম</h2>
+  <ul class="how rules"></ul>
+  <h2>কোন ঘরে কী হয়</h2>
+  <dl class="cellList"></dl>
+  <form method="dialog"><button class="btn main">ঠিক আছে</button></form>
+</div></dialog>
+<dialog id="over"><div class="dlg"></div></dialog>
+<dialog id="ask"><form class="dlg" method="dialog">
+  <h2 id="askTitle"></h2>
+  <p id="askText"></p>
+  <input id="askInput" maxlength="14" autocomplete="off" aria-labelledby="askTitle">
+  <button id="askYes" class="btn main" value="yes"></button>
+  <button class="btn" value="no" formnovalidate>Cancel</button>
+</form></dialog>
+
+<script src="js/config.js"></script>
+<script src="js/peerjs.min.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/themes.js"></script>
+<script src="js/aliens.js"></script>
+<script src="js/room.js"></script>
+<script src="js/board.js"></script>
+<script src="js/scene.js"></script>
+<script src="worlds.js"></script>
+<script src="app.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
