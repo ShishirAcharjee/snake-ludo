@@ -25,7 +25,7 @@
   const pick = (r, a) => a[Math.floor(r() * a.length)];
 
   /* ---------- board ---------- */
-  // One fixed board per environment. All of them have the same number of each cell and are equally hard. Dangers are spread out: at least 2 other cells between any two of them, and 3 beside a crocodile.
+  // One fixed board per environment, except in space. All of them have the same number of each cell and are equally hard. Dangers are spread out: at least 2 other cells between any two of them, and 3 beside a crocodile.
   // Snakes, balloons and the moving snake: from: to. Crocodiles: the middle one of their three cells.
   const LAYOUTS = {};
   LAYOUTS.classic = {
@@ -54,6 +54,17 @@
     bird: [6, 25, 41, 70],   // a star that also protects you
     boost: [5, 46, 62, 92]
   };
+  /* Space starts empty. Two kinds of aliens take turns: one round of peace, then a crew stays for VISIT
+     rounds and drops DROPS more traps in each of them, then everything is cleared for the next peace. */
+  LAYOUTS.space = {};
+  const CREWS = { glorp: ['slime', 'egg', 'worm'], zyrax: ['laser', 'swap', 'nova'] };
+  const VISIT = 3, DROPS = 7, AIMED = 4;   // AIMED: how many of the traps land just ahead of somebody
+  const NOVA = 6, NOVA_BACK = 6;           // how far a plasma bomb reaches, and how far it throws
+  // Who is there in this round: null in peace, or { crew, n } with n counting from 1 to VISIT.
+  function visitIn(round) {
+    const names = Object.keys(CREWS), n = round % (VISIT + 1);
+    return n ? { crew: names[Math.floor(round / (VISIT + 1)) % names.length], n: n } : null;
+  }
   function makeBoard(env) {
     const cells = {}, LAYOUT = LAYOUTS[env];
     for (const t in LAYOUT) {
@@ -108,8 +119,8 @@
     const env = Object.keys(LAYOUTS).indexOf(opts.env) >= 0 ? opts.env : 'classic';
     const S = {
       opts: { env: env }, cells: makeBoard(env),
-      players: players.map(p => ({ name: p.name, look: p.look, skip: false, swords: 0, token: { pos: 0, stuck: false, guard: 0 } })),
-      cur: int(rng, 0, players.length - 1), turn: 0, phase: 'roll', die: 0, tries: 0, sixes: 0, before: null, again: false, ranks: [], rounds: 0
+      players: players.map(p => ({ name: p.name, look: p.look, skip: false, swords: 0, token: { pos: 0, stuck: false, guard: 0, fx: null } })),
+      cur: int(rng, 0, players.length - 1), turn: 0, phase: 'roll', die: 0, tries: 0, sixes: 0, before: null, again: false, ranks: [], rounds: 0, visit: null
     };
     S.first = S.cur;   // a round is over each time the turn comes back to this player
     begin(S);
@@ -118,8 +129,10 @@
   function begin(S) { S.turn++; S.phase = 'roll'; S.die = 0; S.tries = S.sixes = 0; S.before = null; S.again = false; }
 
   const done = pl => pl.token.pos === GOAL;
+  // Slime halves the next roll, rounded up; a baby alien turns it backwards.
+  const stepOf = (t, d) => (t.fx === 'slime' ? Math.ceil(d / 2) : t.fx === 'egg' ? -d : d);
   // Reaching 100 takes an exact roll; anything higher is not a move.
-  const canMove = (t, d) => (t.pos === 0 ? d === 6 : t.pos < GOAL && t.pos + d <= GOAL && (!t.stuck || d % 2 === 1));
+  const canMove = (t, d) => (t.pos === 0 ? d === 6 : t.pos < GOAL && t.pos + stepOf(t, d) <= GOAL && (!t.stuck || d % 2 === 1));
 
   // Returns a list of events for the screens to play, or null if the action is not allowed.
   function act(S, p, a, rng) {
@@ -134,7 +147,9 @@
 
   function roll(G) {
     const S = G.S, p = S.cur, t = S.players[p].token, d = S.die = int(G.rng, 1, 6);
-    G.ev.push({ e: 'roll', p: p, d: d });
+    const ok = canMove(t, d), slow = t.fx === 'slime'; G.step = stepOf(t, d);
+    G.ev.push({ e: 'roll', p: p, d: d, step: G.step });
+    if (t.fx) { t.fx = null; G.ev.push({ e: 'fx', p: p, fx: null }); }   // it lasts for one roll
     G.safe = t.guard > 0;
     S.again = d === 6;
     S.sixes = S.again ? S.sixes + 1 : 0;
@@ -144,10 +159,10 @@
       G.ev.push({ e: 'sixes', p: p, to: t.pos, stuck: t.stuck });
       return finish(G);
     }
-    if (canMove(t, d)) return move(G);
+    if (ok) return move(G);
     if (t.pos === 0 && ++S.tries < TRIES) { G.ev.push({ e: 'again', p: p }); return; }   // still in the roll phase: try again
     const need = GOAL - t.pos;
-    say(G, t.pos === 0 ? 'No 6 this time.' : t.stuck && d % 2 === 0 ? 'Stuck! An odd number gets you out.' : 'Too high! ' + need + (need > 1 ? ' or less' : '') + ' needed.');
+    say(G, t.pos === 0 ? 'No 6 this time.' : t.stuck && d % 2 === 0 ? 'Stuck! An odd number gets you out.' : slow ? 'Still too high!' : 'Too high! ' + need + (need > 1 ? ' or less' : '') + ' needed.');
     finish(G);
   }
 
@@ -180,7 +195,7 @@
     }
     if (t.stuck) { t.stuck = false; G.ev.push({ e: 'free', p: p, text: me.name + ' is free!' }); }
     const from = t.pos;
-    t.pos = from + S.die;
+    t.pos = Math.max(1, from + G.step);
     G.ev.push({ e: 'walk', p: p, from: from, to: t.pos });
     if (t.pos === GOAL) {
       S.ranks.push(p); S.again = false;
@@ -213,6 +228,26 @@
       else if (c.t === 'croc') {
         const to = behind(G, t.pos, 25, 40); G.ev.push({ e: 'fight', p: p, foe: 'croc', win: false, to: to }); fly(to, 'throw');
       }
+      else if (c.t === 'slime' || c.t === 'egg') {
+        t.fx = c.t; card(c.t, c.t === 'slime' ? 'The next roll counts half.' : 'The next roll goes backwards.'); G.ev.push({ e: 'fx', p: p, fx: t.fx });
+      } else if (c.t === 'worm') {
+        const to = behind(G, t.pos, 6, 15); card('worm', 'Swallowed, and spat out on ' + to + '!'); fly(to, 'worm');
+      } else if (c.t === 'laser') { me.skip = true; card('laser', me.name + ' misses the next turn!'); G.ev.push({ e: 'zap', p: p, at: t.pos }); }
+      else if (c.t === 'swap') {
+        const o = S.players.map((x, k) => k).filter(k => k !== p && S.players[k].token.pos > 0 && !done(S.players[k]));
+        if (!o.length) card('swap', 'Nobody to swap with.');
+        else {
+          const q = pick(G.rng, o), other = S.players[q].token, a = t.pos, b = other.pos; t.pos = b; other.pos = a;
+          card('swap', me.name + ' and ' + S.players[q].name + ' swap places!'); G.ev.push({ e: 'swap', p: p, q: q, a: a, b: b });
+        }
+      } else if (c.t === 'nova') {
+        const mid = t.pos, hits = []; card('nova', 'Everyone nearby is blown ' + NOVA_BACK + ' cells back!');
+        S.players.forEach((x, k) => {
+          const y = x.token, was = y.pos; if (was < 2 || was === GOAL || Math.abs(was - mid) > NOVA) return;
+          y.pos = Math.max(1, was - NOVA_BACK); hits.push({ p: k, from: was, to: y.pos });
+        });
+        G.ev.push({ e: 'blast', p: p, at: mid, hits: hits });
+      }
       else if (c.t === 'bomb') { me.skip = true; card('bomb', me.name + ' misses the next turn!'); }
     }
     if (c && c.t === 'curse') {
@@ -235,6 +270,22 @@
     G.ev.push({ e: 'roam', from: from, head: r.head, to: to });
   }
 
+  // A new round in space: a crew arrives, drops more traps, or leaves.
+  function invade(G, round) {
+    const S = G.S, was = S.visit, now = S.visit = visitIn(round);
+    if (!now) { S.cells = {}; G.ev.push({ e: 'peace', crew: was && was.crew }); return; }
+    const kinds = CREWS[now.crew], add = [], here = S.players.map(x => x.token.pos), out = here.filter(n => n > 0 && n < GOAL);
+    // Never under a token, and never side by side, so at least half of the rolls from any cell are free of traps.
+    const free = (n, t) => n > (t === 'worm' ? 8 : 2) && n < GOAL - 1 && !S.cells[n] && !S.cells[n - 1] && !S.cells[n + 1] && here.indexOf(n) < 0;
+    for (let i = 0; i < DROPS; i++) {
+      const t = i < kinds.length * 2 ? kinds[i % kinds.length] : pick(G.rng, kinds);
+      const spots = (from, to) => { const o = []; for (let n = from; n <= Math.min(GOAL, to); n++) if (free(n, t)) o.push(n); return o; };
+      const base = i < AIMED && out.length ? pick(G.rng, out) : 0, near = base ? spots(base + 1, base + 9) : [], o = near.length ? near : spots(1, GOAL);
+      if (!o.length) continue;
+      const n = pick(G.rng, o); S.cells[n] = { t: t }; add.push({ n: n, t: t });
+    }
+    G.ev.push({ e: 'wave', crew: now.crew, n: now.n, add: add });
+  }
   // Each roll uses up one of the protected ones.
   function spend(G) {
     const p = G.S.cur, t = G.S.players[p].token; if (!G.safe) return;
@@ -242,18 +293,18 @@
   }
   function finish(G) {
     spend(G);
-    const S = G.S; let moves = false;
+    const S = G.S, space = S.opts.env === 'space', news = []; let moves = false;
     if (S.again) { S.again = false; S.phase = 'roll'; S.die = 0; G.ev.push({ e: 'again', p: S.cur }); return; }
     for (;;) {
       S.cur = (S.cur + 1) % S.players.length;
-      if (S.cur === S.first && ++S.rounds % ROAM_ROUNDS === 0) moves = true;
+      if (S.cur === S.first) { if (++S.rounds % ROAM_ROUNDS === 0) moves = true; news.push(S.rounds); }
       const pl = S.players[S.cur];
       if (done(pl)) continue;
       if (!pl.skip) break;
       pl.skip = false; say(G, pl.name + ' misses a turn.');
     }
     begin(S);
-    if (moves) roam(G);
+    if (space) news.forEach(r => invade(G, r)); else if (moves) roam(G);
     G.ev.push({ e: 'turn', p: S.cur });
   }
 
@@ -262,6 +313,6 @@
     if (S.phase === 'curse') return { a: 'curse', p: victims(S, p).sort((a, b) => b.from - a.from)[0].p };   // whoever is furthest ahead
     return { a: 'roll' };
   }
-  const API = { GOAL, TRIES, PATH, LAYOUTS, create, act, bot, victims, clearOf, DANGER, random };
+  const API = { GOAL, TRIES, PATH, LAYOUTS, CREWS, VISIT, DROPS, NOVA, NOVA_BACK, visitIn, create, act, bot, victims, clearOf, DANGER, random };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Engine = API;
 })(typeof self !== 'undefined' ? self : globalThis);

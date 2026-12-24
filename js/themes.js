@@ -2,7 +2,7 @@
    The rules are the same everywhere (engine.js); the boards are in LAYOUTS there and the colours in style.css. */
 self.THEMES = {
   classic: {
-    name: 'Classic', bn: 'ক্লাসিক', emblem: 'dice', about: 'Snakes, crocodiles and bombs', blades: 'Swords',
+    name: 'Classic', bn: 'ক্লাসিক', emblem: 'dice', blades: 'Swords',
     home: 'HOME',
     skins: [['#2fb457', '#0d6b2c'], ['#23a9d6', '#0b5f86'], ['#ef4f4f', '#94181d'], ['#ff8a1f', '#a64700']],
     roamer: ['#33254f', '#ff4f9a'],
@@ -26,7 +26,7 @@ self.THEMES = {
     }
   },
   amazon: {
-    name: 'Amazon Forest', bn: 'আমাজন', emblem: 'leaf', about: 'Anacondas, caimans and poison frogs', blades: 'Machetes',
+    name: 'Amazon Forest', bn: 'আমাজন', emblem: 'leaf', blades: 'Machetes',
     home: 'EL DORADO',
     vines: true,
     skins: [['#8a9a2b', '#38430d', 'blotch'], ['#5e8a3a', '#213a12', 'blotch'], ['#b08a2a', '#4f3a0b', 'blotch'], ['#3f8f6b', '#123f2c', 'blotch']],
@@ -47,6 +47,28 @@ self.THEMES = {
       bird: ['toucan', 'Lucky Toucan', 'টুকান পাখি', 'আরও একবার ডাইস চালার সুযোগ পাবে। আর পরের ২টি চালে গুটির চারপাশে আলো জ্বলবে, তখন কোনো বিপদ তোমার ক্ষতি করতে পারবে না। তবে বিষাক্ত ব্যাঙের ঘরে পড়লে এই সুরক্ষা চলে যাবে।'],
       boost: ['canoe', 'Canoe', 'ডিঙি নৌকা', 'নৌকায় চড়ে আরও ৩ ঘর এগিয়ে যাবে।'],
       bomb: ['frog', 'Poison Frog', 'বিষাক্ত ব্যাঙ', 'ব্যাঙের বিষে অবশ হয়ে যাবে! পরের দান খেলতে পারবে না। টুকান পাখির সুরক্ষা থাকলে সেটিও চলে যাবে।']
+    }
+  },
+  space: {
+    name: 'Alien Space', bn: 'মহাকাশ', emblem: 'ufo', home: 'EARTH',
+    // The two kinds of aliens that take turns; which traps are whose is in CREWS in engine.js.
+    crews: {
+      glorp: { name: 'Glorp', bn: 'গ্লর্প', text: 'এক চোখা স্লাইম এলিয়েন। এরা ৩ রাউন্ড থাকে, আর প্রতি রাউন্ডে বোর্ডে নতুন ফাঁদ ফেলে:' },
+      zyrax: { name: 'Zyrax', bn: 'জাইরাক্স', text: 'লাল চোখের রোবট এলিয়েন। গ্লর্পদের পরে আসে, ৩ রাউন্ড থাকে, আর এই ফাঁদগুলো ফেলে:' }
+    },
+    rules: [
+      'শুরুতে বোর্ডে কোনো বিশেষ ঘর নেই। সবার লক্ষ্য একটাই: সবার আগে পৃথিবীতে (১০০ নম্বর ঘরে) ফেরা!',
+      'এক রাউন্ড শান্তির পর এলিয়েনরা আসে। তারা ৩ রাউন্ড থাকে, আর প্রতি রাউন্ডে আরও নতুন ফাঁদ ফেলে।',
+      'তারপর সব ফাঁদ উধাও হয়ে এক রাউন্ড শান্তি। এরপর আসে অন্য জাতের এলিয়েন। এভাবেই চলতে থাকে।',
+      'এলিয়েনদের যানে যতগুলো বাতি জ্বলছে, তারা আর তত রাউন্ড থাকবে।'
+    ],
+    cells: {
+      slime: ['', 'Sticky Slime', 'আঠালো স্লাইম', 'গুটি স্লাইমে আটকে যাবে। পরের চালে ডাইসের অর্ধেক ঘর এগোবে (৫ উঠলে ৩ ঘর)।'],
+      egg: ['', 'Baby Alien', 'এলিয়েন ছানা', 'ডিম ফুটে ছানা তোমার গুটিতে চড়ে বসবে। পরের চালে গুটি সামনে না গিয়ে পেছনে হাঁটবে!'],
+      worm: ['', 'Space Worm', 'মহাকাশ কীট', 'গিলে ফেলে ৬ থেকে ১৫ ঘর পেছনে উগরে দেবে।'],
+      laser: ['', 'Laser Trap', 'লেজার ফাঁদ', 'লেজারের ঝলকে অচল হয়ে যাবে। পরের দান খেলতে পারবে না।'],
+      swap: ['', 'Teleporter', 'টেলিপোর্টার', 'অন্য একজন খেলোয়াড়ের সঙ্গে জায়গা বদল হয়ে যাবে। কপাল ভালো হলে লাভও হতে পারে!'],
+      nova: ['', 'Plasma Bomb', 'প্লাজমা বোমা', 'বিস্ফোরণ! তুমি আর ৬ ঘরের মধ্যে থাকা সবাই ৬ ঘর পেছনে ছিটকে পড়বে।']
     }
   }
 };

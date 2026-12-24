@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-512.png">
-<link rel="stylesheet" href="css/style.css?v=16">
+<link rel="stylesheet" href="css/style.css?v=17">
 </head>
 <body>
 <noscript>Snake Ludo needs JavaScript to run.</noscript>
@@ -21,7 +21,7 @@
   <form id="entry" class="card" autocomplete="off">
     <label for="name">Your name</label>
     <input id="name" maxlength="14">
-    <fieldset id="homeEnvs" class="two envs"><legend>Choose a board</legend></fieldset>
+    <fieldset id="homeEnvs" class="envs"><legend>Choose a board</legend></fieldset>
     <button type="submit" id="create" class="btn main">Create a room</button>
     <div class="or"><span>or</span></div>
     <label for="code">Have a room code?</label>
@@ -33,7 +33,7 @@
   </form>
   <section class="card learn" id="learn" lang="bn">
     <h2>খেলার নিয়ম</h2>
-    <fieldset id="ruleEnvs" class="two tabs" aria-label="কোন বোর্ডের নিয়ম দেখবে"></fieldset>
+    <fieldset id="ruleEnvs" class="tabs" aria-label="কোন বোর্ডের নিয়ম দেখবে"></fieldset>
     <ul class="how rules">
       <li>ডাইসে <b>৬</b> উঠলে তোমার গুটি বের হবে, আর আরও একবার ডাইস চালতে পারবে।</li>
       <li>গুটি বাইরে না থাকলে ৬ তোলার জন্য প্রতি দানে <b>২</b> বার সুযোগ পাবে।</li>
@@ -66,7 +66,7 @@
     </div>
   </div>
   <div class="card">
-    <fieldset id="optEnv" class="two envs"><legend>Board</legend></fieldset>
+    <fieldset id="optEnv" class="envs"><legend>Board</legend></fieldset>
     <button type="button" id="start" class="btn main hostonly">Start game</button>
     <p id="startNote" class="hint" role="status"></p>
   </div>
@@ -115,14 +115,15 @@
 </div></dialog>
 <dialog id="over"><div class="dlg"></div></dialog>
 
-<script src="js/config.js?v=16"></script>
+<script src="js/config.js?v=17"></script>
 <script src="js/peerjs.min.js"></script>
-<script src="js/icons.js?v=16"></script>
-<script src="js/engine.js?v=16"></script>
-<script src="js/themes.js?v=16"></script>
-<script src="js/room.js?v=16"></script>
-<script src="js/board.js?v=16"></script>
-<script src="js/scene.js?v=16"></script>
-<script src="js/ui.js?v=16"></script>
+<script src="js/icons.js?v=17"></script>
+<script src="js/engine.js?v=17"></script>
+<script src="js/themes.js?v=17"></script>
+<script src="js/space.js?v=17"></script>
+<script src="js/room.js?v=17"></script>
+<script src="js/board.js?v=17"></script>
+<script src="js/scene.js?v=17"></script>
+<script src="js/ui.js?v=17"></script>
 </body>
 </html>

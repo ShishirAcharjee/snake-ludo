@@ -40,6 +40,7 @@
     return s;
   }
   function icon(type, size, env) {
+    if (THEMES[env].crews) return self.SPACE.trap(type, size);
     if (type === 'croc') { const c = el('svg', { viewBox: '-4 -14 158 122', width: size, height: size, 'aria-hidden': 'true', class: 'icon' }); croc(c); return c; }
     const s = el('svg', { viewBox: '0 0 512 512', width: size, height: size, 'aria-hidden': 'true', class: 'icon i-' + type });
     el('path', { d: ICONS[THEMES[env].cells[type][0]] }, s);
@@ -75,8 +76,9 @@
     draw(cells, env) {
       const T = this.theme = THEMES[env];
       // The moving snake has layers of its own, so the rest stays put when it moves.
-      const key = JSON.stringify(cells, (k, v) => (v && v.t === 'roam' ? undefined : v)) + env;
-      if (key === this.key) return this.roam(cells);
+      const key = (T.crews ? '' : JSON.stringify(cells, (k, v) => (v && v.t === 'roam' ? undefined : v))) + env;
+      if (key === this.key) return T.crews ? this.traps(cells) : this.roam(cells);
+      const all = cells; if (T.crews) cells = {};   // the traps come and go in a layer of their own
       this.key = key; this.lair = ''; this.toks = {}; this.svg.textContent = ''; this.svg.dataset.env = env; this.nums = {}; this.tags = {}; this.lines = [];
       const g = el('g', {}, this.svg);
       const tall = H >= 124, wide = W >= 124, size = tall || wide ? 72 : 57;
@@ -86,6 +88,7 @@
         if (n === E.GOAL) {
           el('rect', { x: x + 5, y: y + 5, width: W - 10, height: H - 10, rx: 14, class: 'tile goal' }, g);
           const lines = wide ? [T.home] : T.home.split(' '), up = 10 * (lines.length - 1) - (tall ? 6 : 0) * (lines.length - 1);
+          if (T.crews) el('path', { d: ICONS.earth, class: 'earth', transform: 'translate(' + (cx - 45) + ' ' + (cy - 45) + ') scale(' + 90 / 512 + ')' }, g);
           el('text', { x: cx, y: cy - 2 - up, class: 'num' }, g).textContent = 100;
           lines.forEach((w, i) => { el('text', { x: cx, y: cy + 28 - up * 1.2 + i * 21, class: 'word' + (T.home.length > 5 ? ' long' : '') }, g).textContent = w; });
         } else if (o && o.t !== 'snake' && o.t !== 'roam' && o.t !== 'croc') {
@@ -99,6 +102,7 @@
           if (n === 1) el('text', { x: cx, y: cy + 32, class: 'word' }, g).textContent = 'START';
         }
       }
+      if (T.crews) this.stars(g);
       const nums = Object.keys(cells).map(Number);
       nums.filter(n => cells[n].t === 'croc' && cells[n].at === n).forEach(n => {
         const a = E.PATH[n - 1].x, x = Math.min(a, E.PATH[n + 1].x) * W, y = E.PATH[n].y * H, k = Math.min((3 * W - 24) / 300, (H - 24) / 88), sx = Math.min((3 * W - 24) / 300, k * 1.35);
@@ -124,9 +128,66 @@
         over.appendChild(this.tags[k]).setAttribute('class', 'num small halo');
       }
       this.roamer = el('g', { class: 'over' }, this.svg);
+      this.field = el('g', { class: 'over' }, this.svg); this.laid = {};
       this.layer = el('g', {}, this.svg);
-      this.roam(cells);
+      this.sky = el('g', { class: 'over' }, this.svg); this.craft = null; this.crew = '';
+      if (T.crews) this.traps(all); else this.roam(cells);
     }
+    // Small stars, always in the same places and clear of the numbers.
+    stars(g) {
+      let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+      for (let i = 0; i < 90; i++) {
+        const cx = Math.floor(r() * 10), cy = Math.floor(r() * 10), side = Math.floor(r() * 4), f = .06 + r() * .88, e = .05 + r() * .13; if (!cx && !cy) continue;
+        el('circle', { cx: ((cx + (side > 1 ? f : side ? e : 1 - e)) * W).toFixed(1), cy: ((cy + (side < 2 ? f : side > 2 ? e : 1 - e)) * H).toFixed(1), r: (1.2 + r() * 2).toFixed(1), class: 'star' + (i % 6 ? '' : ' twinkle') }, g);
+      }
+    }
+    // Show exactly the traps in cells: new ones pop up, old ones fizzle out.
+    traps(cells) {
+      const k = Math.min(1.25, Math.min(W, H) / 100 * (Math.max(W, H) > 123 ? 1.12 : .98));
+      for (const n in this.laid) if (!cells[n]) { const old = this.laid[n]; delete this.laid[n]; old.classList.add('gone'); setTimeout(() => old.remove(), 450); if (this.nums[n]) this.mark(n, false); }
+      for (const n in cells) if (!this.laid[n]) {
+        const c = at(n), g = this.laid[n] = el('g', { class: 'trap', 'data-n': n, transform: 'translate(' + c.x + ' ' + c.y + ')' }, this.field);
+        el('rect', { x: 6 - W / 2, y: 6 - H / 2, width: W - 12, height: H - 12, rx: 14, class: 'pad t-' + cells[n].t }, g);
+        const wide = W >= 124, art = el('g', { class: 'pops' }, el('g', { transform: 'translate(' + (wide ? 14 : 0) + ' ' + (wide ? 0 : 9) + ') scale(' + (k * .82).toFixed(3) + ')' }, g)); art.innerHTML = self.SPACE.TRAPS[cells[n].t];
+        this.mark(n, true);
+      }
+    }
+    // The number of a cell steps aside into the corner while there is a trap on it.
+    mark(n, small) {
+      const t = this.nums[n], p = E.PATH[n], c = at(n); if (small) this.field.appendChild(t); else this.svg.firstChild.appendChild(t);
+      t.setAttribute('x', small ? p.x * W + 11 : c.x); t.setAttribute('y', small ? p.y * H + 31 : c.y + 15); t.setAttribute('class', small ? 'num small halo' : 'num');
+    }
+    // The aliens' ship. It waits over a quiet cell, far from every token.
+    fleet(S) {
+      const v = S.visit;
+      if (!v) { if (this.craft) { const c = this.craft; this.craft = null; this.crew = ''; c.style.transform = 'translate(' + W * 11 + 'px,' + -H * 3 + 'px)'; setTimeout(() => c.remove(), 1200); } return; }
+      const sign = v.crew + v.n;
+      if (!this.craft) { this.craft = el('g', { class: 'craft' }, this.sky); this.body = el('g', { class: 'hover' }, this.craft); this.fly2(W * 5, -H * 2.5); this.craft.getBoundingClientRect(); }
+      if (this.crew !== sign) { this.crew = sign; this.body.innerHTML = self.SPACE.ship(v.crew, E.VISIT + 1 - v.n); }
+    }
+    fly2(x, y) { this.craft.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(.62)'; }
+    aim(n, on) { if (!this.craft) return; const c = at(n); this.fly2(c.x, Math.max(20, c.y - 62)); this.craft.classList.toggle('firing', !!on); }
+    park(S) {
+      if (!this.craft) return;
+      const toks = S.players.map(p => p.token.pos).filter(n => n > 0 && n < E.GOAL).map(n => E.PATH[n]), room = [];
+      for (let n = 2; n < E.GOAL; n++) {
+        const a = E.PATH[n]; if (S.cells[n] || a.x < 1 || a.x > 8 || a.y < 1) continue;
+        room.push([Math.min(4, ...toks.map(t => Math.hypot(a.x - t.x, a.y - t.y))), n]);
+      }
+      const far = Math.max(...room.map(r => r[0])), quiet = room.filter(r => r[0] > far - .5), best = quiet[Math.floor(Math.random() * quiet.length)][1];
+      const c = at(best); this.craft.classList.remove('firing'); this.fly2(c.x, Math.max(58, c.y + 8));
+    }
+    // Short effects on top of the board.
+    burst(kind, n, cells) {
+      const c = at(n), g = el('g', { class: 'fx-' + kind }, this.sky);
+      if (kind === 'zap') ['M0 ' + c.y + 'H' + W * 10, 'M' + c.x + ' 0V' + H * 10].forEach(d => { el('path', { d: d, class: 'wide' }, g); el('path', { d: d, class: 'thin' }, g); });
+      else if (kind === 'blast') {
+        cells.forEach(k => { const p = E.PATH[k], r = el('rect', { x: p.x * W + 2, y: p.y * H + 2, width: W - 4, height: H - 4, rx: 10 }, g); r.style.animationDelay = Math.abs(k - n) * 60 + 'ms'; });
+        el('circle', { cx: c.x, cy: c.y, r: 60 }, g); this.svg.classList.add('shake'); setTimeout(() => this.svg.classList.remove('shake'), 600);
+      } else [0, 1, 2].forEach(i => { const o = el('ellipse', { cx: c.x, cy: c.y, rx: 44, ry: 44 }, g); o.style.animationDelay = i * 130 + 'ms'; });
+      setTimeout(() => g.remove(), 1300);
+    }
+    sink(p, on) { const g = this.toks[p]; if (g) g.firstChild.classList.toggle('sunk', on); }
     roam(cells) {
       const n = Object.keys(cells).map(Number).find(k => cells[k].t === 'roam'), lair = n ? n + '>' + cells[n].to : '';
       if (lair === this.lair) return;
@@ -190,6 +251,7 @@
     place(S, can) {
       this.last = [S, can];
       this.draw(S.cells, S.opts.env);
+      if (this.theme.crews) { const had = this.craft; this.fleet(S); if (this.craft && !had) this.park(S); }
       const stacks = {}, live = {}, out = (t, p) => t.pos > 0 && (t.pos < E.GOAL || p === this.arriving);
       S.players.forEach((pl, p) => { if (out(pl.token, p)) (stacks[pl.token.pos] = stacks[pl.token.pos] || []).push(p); });
       S.players.forEach((pl, p) => {
@@ -203,7 +265,7 @@
         g.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + k + ')';
         g.dataset.pos = t.pos;
         g.classList.toggle('can', !!can && can.indexOf(p) >= 0);
-        g.classList.toggle('stuck', !!t.stuck); g.dataset.guard = t.guard || 0;
+        g.classList.toggle('stuck', !!t.stuck); g.dataset.guard = t.guard || 0; g.dataset.fx = t.fx || '';
       });
       for (const id in this.toks) if (!live[id]) { this.toks[id].remove(); delete this.toks[id]; }
       if (can && can.length) Object.values(this.toks).forEach(g => { if (g.classList.contains('can')) this.layer.appendChild(g); });
@@ -216,8 +278,10 @@
       el('circle', { r: 35, class: 'rim' }, b);
       el('circle', { r: 28, fill: LOOKS[pl.look].color }, b);
       el('path', { d: 'M-38 0H38M0 -38V38M-27 -27L27 27M27 -27L-27 27M0 -17L12 -12L17 0L12 12L0 17L-12 12L-17 0L-12 -12ZM0 -31L22 -22L31 0L22 22L0 31L-22 22L-31 0L-22 -22Z', class: 'webbed' }, b);
+      el('path', { d: 'M-37 -4Q-36 -38 0 -39Q36 -38 37 -4Q39 14 31 15Q25 14 26 2Q20 -8 14 0Q15 22 7 23Q-1 22 0 4Q-7 -6 -13 3Q-12 14 -19 14Q-26 13 -25 1Q-31 -5 -31 6Q-34 9 -37 -4Z', class: 'goo' }, b);
       el('text', { y: 13, class: 'ini' + (pl.look === 2 ? ' dark' : '') }, b).textContent = Array.from(pl.name)[0].toUpperCase();
       el('path', { d: 'M-36 9Q-18 -5 0 9T36 9A37 37 0 0 1 -36 9Z', class: 'mud' }, b);
+      el('g', { class: 'baby', transform: 'translate(2 -24) scale(.5)' }, b).innerHTML = '<path d="M-24 6Q-34 14 -38 24M24 6Q34 14 38 24" fill="none" stroke="#3d1673" stroke-width="7" stroke-linecap="round"/><path d="M-26 14Q-32 -30 0 -32Q32 -30 26 14Q0 26 -26 14Z" fill="#c49bff" stroke="#3d1673" stroke-width="5"/><circle cx="-10" cy="-8" r="8" fill="#fff"/><circle cx="11" cy="-8" r="8" fill="#fff"/><circle cx="-9" cy="-7" r="4" fill="#14221d"/><circle cx="10" cy="-7" r="4" fill="#14221d"/><path d="M-8 8Q0 15 8 8" fill="none" stroke="#3d1673" stroke-width="4" stroke-linecap="round"/>';
       return g;
     }
     speed(ms) { this.svg.style.setProperty('--fly', ms + 'ms'); }

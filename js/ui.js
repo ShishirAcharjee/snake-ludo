@@ -22,12 +22,17 @@
   if (ENVS.indexOf(chosen) < 0) chosen = 'classic';
   const cell = (t, e) => THEMES[e || env].cells[t], pic = (t, size) => icon(t, size, env), nameOf = t => cell(t)[1].toLowerCase();
   // What a cell does, in Bangla: shown on the start page and in the help. The pop-ups in the game only give the name.
-  const explain = (t, e) => cell(t, e)[3].replace('{curse}', E.LAYOUTS[e || env].curse[0].toLocaleString('bn-BD'));
+  const explain = (t, e) => cell(t, e)[3].replace('{curse}', () => E.LAYOUTS[e || env].curse[0].toLocaleString('bn-BD'));
   // Fill a rules page with one board's rules.
   function teach(box, e) {
     const list = box.querySelector('.cellList'); box.dataset.env = e; list.textContent = '';
-    box.querySelector('.mouth').textContent = THEMES[e].mouth;
-    for (const t in THEMES[e].cells) list.append(h('div', {}, icon(t, 36, e), h('dt', {}, cell(t, e)[2]), h('dd', {}, explain(t, e))));
+    const T = THEMES[e], mouth = box.querySelector('.mouth'); mouth.textContent = T.mouth || ''; mouth.parentNode.hidden = !T.mouth;
+    box.querySelectorAll('.rules .own').forEach(li => li.remove()); (T.rules || []).forEach(r => box.querySelector('.rules').append(h('li', { className: 'own' }, r)));
+    const first = {}; for (const c in T.crews) first[E.CREWS[c][0]] = c;
+    for (const t in T.cells) {
+      const c = first[t]; if (c) list.append(h('div', { className: 'crew' }, self.SPACE.alien(c, 50), h('dt', {}, T.crews[c].bn), h('dd', {}, T.crews[c].text)));
+      list.append(h('div', {}, icon(t, 36, e), h('dt', {}, cell(t, e)[2]), h('dd', {}, explain(t, e))));
+    }
   }
   // The start page shows one board's rules at a time; looking at the other board's does not change the game.
   const read = e => { tick('ruleEnv', e); teach($('learn'), e); };
@@ -37,7 +42,7 @@
   }
   function envPicker(box, name, choose, short) {
     ENVS.forEach(e => box.append(h('label', {}, h('input', { type: 'radio', name: name, value: e, onchange: () => choose(e) }),
-      h('span', { 'data-env': e }, emblem(e, short ? 24 : 44), short ? THEMES[e].bn : h('b', {}, THEMES[e].name, h('small', {}, THEMES[e].about))))));
+      h('span', { 'data-env': e }, emblem(e, short ? 24 : 44), short ? THEMES[e].bn : h('b', {}, THEMES[e].name)))));
   }
   const tick = (name, v) => document.querySelectorAll('[name=' + name + ']').forEach(r => { r.checked = r.value === String(v); });
   document.querySelector('#guide .rules').append(...Array.from(document.querySelector('#home .rules').children, n => n.cloneNode(true)));
@@ -61,6 +66,9 @@
     turn: () => [660, 880].forEach((f, i) => tone(f, i * .1, .14)),
     curse: () => { tone(330, 0, .5, 'sawtooth', .07, 110); tone(311, .3, .9, 'sine', .12, 80); },
     hiss: () => { for (let i = 0; i < 6; i++) tone(2600 + Math.random() * 1800, i * .07, .06, 'sawtooth', .025); },
+    pop: () => tone(300, 0, .12, 'sine', .09, 900), gulp: () => { tone(500, 0, .35, 'sine', .14, 90); tone(120, .3, .2, 'square', .05, 60); }, goo: () => [220, 180, 240].forEach((f, i) => tone(f, i * .09, .14, 'sine', .12, f * .6)),
+    zap: () => { for (let i = 0; i < 4; i++) tone(1900 - i * 250, i * .08, .1, 'sawtooth', .06, 300); }, warp: () => { tone(240, 0, .6, 'sine', .11, 1500); tone(1500, .55, .5, 'sine', .09, 240); },
+    boom: () => { tone(140, 0, .8, 'sawtooth', .13, 35); tone(75, 0, .9, 'square', .09, 30); }, ufo: () => { for (let i = 0; i < 7; i++) tone(i % 2 ? 620 : 480, i * .17, .2, 'sine', .08, i % 2 ? 480 : 620); },
     slash: () => { tone(200, .5, .3, 'sawtooth', .06, 90); tone(1800, 1.25, .18, 'sawtooth', .08, 500); [523, 784, 1047].forEach((f, i) => tone(f, 1.7 + i * .1, .2)); },
     bite: () => { tone(200, .3, .4, 'sawtooth', .06, 90); tone(120, .95, .2, 'square', .12, 60); tone(700, 1.15, .7, 'sine', .12, 150); },
     win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * .13, .28))
@@ -205,9 +213,9 @@
     if (V.phase === 'over') drawOver();
     if (room) room.idle();
   }
-  const FLY = { slide: 900, float: 1000, dash: 400, warp: 600, throw: 900 };
+  const FLY = { slide: 900, float: 1000, dash: 400, warp: 600, throw: 900, worm: 500 };
   const PLACE = ['', '1st', '2nd', '3rd', '4th'];
-  const GOOD = { curse: 1, sword: 1, balloon: 1, star: 1, bird: 1, boost: 1 };
+  const GOOD = { curse: 1, sword: 1, balloon: 1, star: 1, bird: 1, boost: 1, swap: 1 };
   async function show1(e, me) {
     const P = e.p != null ? V.players[e.p] : null, T = P && P.token;
     const tell = (a, b) => { $('status').textContent = a; $('sub').textContent = b || ''; };
@@ -215,17 +223,48 @@
       case 'roll':
         V.cur = e.p; V.die = e.d; tell(P.name + ' rolls…');
         SFX.roll(); drawDie(1 + Math.floor(Math.random() * 6), 'tumble'); await wait(450); if (me !== run) return;
-        drawDie(e.d, 'shown'); tell(P.name + ' rolled ' + e.d); await wait(400); break;
+        drawDie(e.d, 'shown'); tell(P.name + ' rolled ' + e.d, e.step == null || e.step === e.d || !T.pos ? '' : e.step < 0 ? 'Backwards! The baby alien is steering.' : 'Slimed: only ' + e.step + '.'); await wait(400); break;
       case 'walk':
         board.speed(calmMotion ? 1 : 150); board.arriving = e.p;
-        for (let n = e.from + 1; n <= e.to; n++) { T.pos = n; board.place(V); board.hop(e.p); SFX.step(); await wait(180); if (me !== run) return; }
+        for (let n = e.from; n !== e.to;) { n += e.to > e.from ? 1 : -1; T.pos = n; board.place(V); board.hop(e.p); SFX.step(); await wait(180); if (me !== run) return; }
         drawPlayers(); break;
       case 'out': T.pos = 1; board.speed(300); board.place(V); SFX.good(); drawPlayers(); tell(P.name + ' is on the board!'); await wait(550); break;
-      case 'fly': { const ms = calmMotion ? 60 : FLY[e.how]; board.speed(ms); T.pos = e.to; board.place(V); drawPlayers(); await wait(ms + 120); break; }
+      case 'fly': {
+        if (e.how === 'worm') {
+          board.sink(e.p, true); SFX.gulp(); await wait(500); if (me !== run) return;
+          board.speed(1); T.pos = e.to; board.place(V); drawPlayers(); await wait(120); board.sink(e.p, false); SFX.pop(); await wait(500); break;
+        }
+        const ms = calmMotion ? 60 : FLY[e.how]; board.speed(ms); T.pos = e.to; board.place(V); drawPlayers(); await wait(ms + 120); break; }
       case 'card': SFX[GOOD[e.type] ? 'good' : 'bad'](); tell(P.name + ': ' + cell(e.type)[1], e.text); await label(cell(e.type)[2], e.type, '', 1300); break;
       case 'dodge':
         SFX.good(); tell(P.name + ' is safe from the ' + nameOf(e.type) + '!', 'A 6 gives another roll, so it doesn’t count.');
         await label('সুরক্ষিত!', e.type, '', 1300); break;
+      /* space */
+      case 'fx': T.fx = e.fx; board.place(V); if (e.fx) { SFX.goo(); await wait(500); } break;
+      case 'zap': SFX.zap(); board.burst('zap', e.at); await wait(900); break;
+      case 'swap': {
+        const o = V.players[e.q].token; SFX.warp(); [[e.p, e.a], [e.q, e.b]].forEach(x => { board.burst('warp', x[1]); board.sink(x[0], true); }); await wait(550); if (me !== run) return;
+        board.speed(1); T.pos = e.b; o.pos = e.a; board.place(V); drawPlayers(); await wait(120); board.sink(e.p, false); board.sink(e.q, false); await wait(600); break;
+      }
+      case 'blast': {
+        const hit = []; for (let n = Math.max(1, e.at - E.NOVA); n <= Math.min(E.GOAL - 1, e.at + E.NOVA); n++) hit.push(n);
+        SFX.boom(); board.burst('blast', e.at, hit); await wait(350); if (me !== run) return;
+        board.speed(calmMotion ? 60 : 800); e.hits.forEach(x => { V.players[x.p].token.pos = x.to; }); board.place(V); drawPlayers(); await wait(1000); break;
+      }
+      case 'wave': {
+        const A = THEMES[env].crews[e.crew]; V.visit = { crew: e.crew, n: e.n };
+        tell(e.n === 1 ? 'The ' + A.name + ' aliens are here!' : 'The ' + A.name + ' drop more traps!', 'Round ' + e.n + ' of ' + E.VISIT);
+        board.fleet(V);
+        if (e.n === 1) { SFX.ufo(); await label(A.bn + ' এসেছে!', self.SPACE.saucer(e.crew, 150, E.VISIT), '', 1700, 'aliens'); if (me !== run) return; }
+        for (const a of e.add) {
+          board.aim(a.n, true); await wait(calmMotion ? 60 : 270); if (me !== run) return;
+          V.cells[a.n] = { t: a.t }; board.place(V); SFX.pop(); await wait(calmMotion ? 20 : 110); if (me !== run) return;
+        }
+        board.park(V); await wait(350); break;
+      }
+      case 'peace':
+        tell('The aliens are gone!', 'One round of peace.'); SFX.good(); V.visit = null; V.cells = {}; board.place(V);
+        await label('শান্তি!', emblem('space', 52), '', 1200); break;
       case 'guard': T.guard = e.n; board.place(V); if (e.n) await wait(300); break;
       case 'saved':
         SFX.good(); tell(P.name + ' is protected from the ' + nameOf(e.type) + '!', 'The lucky bird’s light keeps you safe.');
@@ -307,7 +346,7 @@
       const who = lobby && lobby.mine.length > 1 ? P.name + ', ' : '', up = s => (who ? who + s : s[0].toUpperCase() + s.slice(1));
       let title = P.name + '’s turn', sub = '';
       if (V.phase === 'over') title = 'Game over';
-      else if (ready) { title = up('your turn!'); sub = V.tries ? 'No 6 yet. Try ' + (V.tries + 1) + ' of ' + E.TRIES : V.sixes === 2 ? 'Two 6s! One more takes you back' : P.token.guard ? (P.token.guard > 1 ? 'Protected for 2 rolls' : 'Protected for this roll') : 'Tap the dice to roll'; }
+      else if (ready) { title = up('your turn!'); sub = V.tries ? 'No 6 yet. Try ' + (V.tries + 1) + ' of ' + E.TRIES : V.sixes === 2 ? 'Two 6s! One more takes you back' : P.token.guard ? (P.token.guard > 1 ? 'Protected for 2 rolls' : 'Protected for this roll') : P.token.fx === 'slime' ? 'Slimed: this roll counts half' : P.token.fx === 'egg' ? 'Baby alien: this roll goes backwards' : 'Tap the dice to roll'; }
       else if (my) {
         title = up('curse someone'); sub = 'Who gets the curse?';
         const cast = p => act({ a: 'curse', p: p });
