@@ -6,7 +6,6 @@
   const GOAL = 100;
   const CURSE_BACK = 20;   // how far the curse sends a rival back
   const ROAM_ROUNDS = 3;   // the moving snake moves after this many rounds
-  const SIXES = 3;   // this many 6s in a row take you back to where you were before the first of them
   const GUARD = 2;   // rolls a lucky bird protects you for
   const TRIES = 2;   // rolls you get per turn while your token is not out
 
@@ -126,13 +125,13 @@
     const S = {
       opts: { env: env }, cells: makeBoard(env),
       players: players.map(p => ({ name: p.name, look: p.look, skip: false, swords: 0, token: { pos: 0, stuck: false, guard: 0, fx: null } })),
-      cur: int(rng, 0, players.length - 1), turn: 0, phase: 'roll', die: 0, tries: 0, sixes: 0, before: null, again: false, ranks: [], rounds: 0, visit: null
+      cur: int(rng, 0, players.length - 1), turn: 0, phase: 'roll', die: 0, tries: 0, again: false, ranks: [], rounds: 0, visit: null
     };
     S.first = S.cur;   // a round is over each time the turn comes back to this player
     begin(S);
     return S;
   }
-  function begin(S) { S.turn++; S.phase = 'roll'; S.die = 0; S.tries = S.sixes = 0; S.before = null; S.again = false; }
+  function begin(S) { S.turn++; S.phase = 'roll'; S.die = 0; S.tries = 0; S.again = false; }
 
   const done = pl => pl.token.pos === GOAL;
   // Slime halves the next roll, rounded up; a baby alien turns it backwards.
@@ -158,13 +157,6 @@
     if (t.fx) { t.fx = null; G.ev.push({ e: 'fx', p: p, fx: null }); }   // it lasts for one roll
     G.safe = t.guard > 0;
     S.again = d === 6;
-    S.sixes = S.again ? S.sixes + 1 : 0;
-    if (S.sixes === 1) S.before = { pos: t.pos, stuck: t.stuck };
-    if (S.sixes === SIXES) {
-      t.pos = S.before.pos; t.stuck = S.before.stuck; S.again = false;
-      G.ev.push({ e: 'sixes', p: p, to: t.pos, stuck: t.stuck });
-      return finish(G);
-    }
     if (ok) return move(G);
     if (t.pos === 0 && ++S.tries < TRIES) { G.ev.push({ e: 'again', p: p }); return; }   // still in the roll phase: try again
     const need = GOAL - t.pos;
@@ -215,9 +207,7 @@
     if (c) {
       const guard = n => { t.guard = n; G.safe = false; G.ev.push({ e: 'guard', p: p, n: n }); };
       if (c.t === 'bomb' && G.safe) guard(0);   // the one danger that gets through, and it ends the protection
-      // A snake does nothing to someone who got there with a 6: they still have another roll.
-      if ((c.t === 'snake' || c.t === 'roam') && S.die === 6) G.ev.push({ e: 'dodge', p: p, type: c.t });
-      else if (G.safe && DANGER[c.t]) G.ev.push({ e: 'saved', p: p, type: c.t });
+      if (G.safe && DANGER[c.t]) G.ev.push({ e: 'saved', p: p, type: c.t });
       // A sword is used up by itself on a crocodile or an ordinary snake. The moving snake is too quick for it.
       else if ((c.t === 'snake' || c.t === 'croc') && me.swords) { me.swords--; G.ev.push({ e: 'fight', p: p, foe: c.t, win: true, left: me.swords }); }
       else if (c.t === 'snake' || c.t === 'roam') { card(c.t, 'Down to ' + c.to + '!'); fly(c.to, 'slide'); }

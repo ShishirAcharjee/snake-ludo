@@ -4,7 +4,7 @@
 
 An online board game for 2 to 4 players. One player creates a room and shares the 5-character code; everyone else joins with it. No accounts and no server to run.
 
-Everyone has one token. Roll a 6 to bring it out (you get 2 tries per turn until then), then race from 1 to 100. You need the exact number to land on 100. A 6 gives another roll, and a snake does nothing if a 6 took you there, but three 6s in a row take you back to where you were before the first of them, and your turn ends. Snakes, crocodiles, quicksand, bombs and black holes slow you down; balloons, lucky stars and speed boosts help, and every sword you collect saves you once from a crocodile or a snake (but not from the moving snake). Cell 40 curses a rival 20 cells back, and one extra snake moves to a random place every 3 rounds. First to reach 100 wins, and the others play on for 2nd and 3rd place. 
+Everyone has one token. Roll a 6 to bring it out (you get 2 tries per turn until then), then race from 1 to 100. You need the exact number to land on 100. A 6 gives another roll, even if it lands you on a snake. Snakes, crocodiles, quicksand, bombs and black holes slow you down; balloons, lucky stars and speed boosts help, and every sword you collect saves you once from a crocodile or a snake (but not from the moving snake). Cell 40 curses a rival 20 cells back, and one extra snake moves to a random place every 3 rounds. First to reach 100 wins, and the others play on for 2nd and 3rd place. 
 
 There are three boards. All of them are about equally hard. The first two are the same every game:
 
@@ -56,7 +56,7 @@ After changing the rules in `js/engine.js`, run the checks:
 node tests/engine.test.js && node tests/simulate.js
 ```
 
-When you change a script or the stylesheet, raise the `?v=19` number in `index.html` so players' browsers load the new version.
+When you change a script or the stylesheet, raise the `?v=20` number in `index.html` so players' browsers load the new version.
 
 ## Credits
 

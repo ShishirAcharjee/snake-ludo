@@ -6,7 +6,7 @@ function game(n, cells) {
   const S = E.create(Array.from({ length: n }, (_, i) => ({ name: 'P' + i })), {});
   S.cells = cells || {}; S.cur = 0; return S;
 }
-const again = S => { S.cur = 0; S.phase = 'roll'; S.tries = S.sixes = 0; };
+const again = S => { S.cur = 0; S.phase = 'roll'; S.tries = 0; };
 const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
 
 { // numbering like a snakes and ladders board
@@ -29,23 +29,16 @@ const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
   roll(S, 1, 2); roll(S, 1, 2); assert.equal(S.cur, 0); assert.equal(S.tries, 0);
   t.stuck = true; roll(S, 0, 4); assert.equal(S.cur, 1);   // a token in quicksand counts as out
 }
-{ // three 6s in a row take the token back to where it was before the first one, and end the turn; swords stay
-  const S = game(2), me = S.players[0], t = me.token; me.swords = 2; t.pos = 50;
-  roll(S, 0, 6); roll(S, 0, 6); assert.equal(t.pos, 62); assert.equal(S.cur, 0); assert.equal(S.sixes, 2);
-  const ev = roll(S, 0, 6); assert.equal(ev.find(e => e.e === 'sixes').to, 50); assert.equal(t.pos, 50); assert.equal(S.cur, 1); assert.equal(me.swords, 2); assert.equal(S.sixes, 0);
-  again(S); S.cells = { 52: { t: 'star' } };   // anything else in between starts the count again
-  roll(S, 0, 6); assert.equal(t.pos, 56); t.pos = 50; roll(S, 0, 2); assert.equal(S.cur, 0); roll(S, 0, 6); roll(S, 0, 6); assert.equal(t.pos, 64); roll(S, 0, 6); assert.equal(t.pos, 52); assert.equal(S.cur, 1);
-  again(S); S.cells = { 56: { t: 'balloon', to: 70 } }; t.pos = 50; roll(S, 0, 6); roll(S, 0, 6); assert.equal(t.pos, 76); roll(S, 0, 6); assert.equal(t.pos, 50);   // a ride is undone too
-  again(S); S.cells = { 56: { t: 'sand' } }; roll(S, 0, 6); assert(t.stuck); roll(S, 0, 6); roll(S, 0, 6); assert.equal(t.pos, 50); assert(!t.stuck);
-  again(S); S.cells = {}; t.pos = 0; roll(S, 0, 3); roll(S, 0, 6); roll(S, 0, 6); assert.equal(t.pos, 7); roll(S, 0, 6); assert.equal(t.pos, 0); assert.equal(S.cur, 1);   // it was not out yet
-  roll(S, 1, 6); assert.equal(S.sixes, 1);   // each player has their own count
-  again(S); t.pos = 50; t.stuck = true; roll(S, 0, 6); roll(S, 0, 6); roll(S, 0, 6); assert.equal(t.pos, 50); assert(t.stuck); assert.equal(S.cur, 1);
+{ // every 6 gives another roll, however many there are in a row
+  const S = game(2), t = S.players[0].token; t.pos = 50;
+  for (let k = 1; k <= 5; k++) { roll(S, 0, 6); assert.equal(t.pos, 50 + 6 * k); assert.equal(S.cur, 0); }
+  roll(S, 0, 2); assert.equal(t.pos, 82); assert.equal(S.cur, 1);
 }
-{ // a 6 onto any snake does nothing: no slide, no sword used, roll again; other dangers still count
+{ // a snake bites after a 6 too: a slide, or a sword used against an ordinary one, and then the extra roll
   for (const type of ['snake', 'roam']) for (const swords of [0, 1]) {
-    const S = game(2, { 20: { t: type, to: 5 } }), me = S.players[0]; me.swords = swords; me.token.pos = 14; S.first = -1;
-    const ev = roll(S, 0, 6); assert(ev.some(e => e.e === 'dodge')); assert.equal(me.token.pos, 20); assert.equal(me.swords, swords); assert.equal(S.cur, 0);
-    roll(S, 0, 3); assert.equal(me.token.pos, 23); assert.equal(S.cur, 1);
+    const S = game(2, { 20: { t: type, to: 5 } }), me = S.players[0], won = type === 'snake' && swords; me.swords = swords; me.token.pos = 14; S.first = -1;
+    roll(S, 0, 6); assert.equal(me.token.pos, won ? 20 : 5); assert.equal(me.swords, won ? 0 : swords); assert.equal(S.cur, 0);
+    roll(S, 0, 3); assert.equal(me.token.pos, won ? 23 : 8); assert.equal(S.cur, 1);
   }
   const S = game(2, { 50: { t: 'croc' } }), t = S.players[0].token; t.pos = 44; roll(S, 0, 6); assert(t.pos <= 25); assert.equal(S.cur, 0);
 }
@@ -78,7 +71,7 @@ const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
   go(22, 'slime', 1); assert.equal(t.pos, 23); go(97, 'slime', 6); assert.equal(t.pos, 100);   // half of 6 is the 3 that was needed
   const Z = game(2), z = Z.players[0].token; z.pos = 99; z.fx = 'slime'; roll(Z, 0, 3); assert.equal(z.pos, 99); assert.equal(z.fx, null);
   Object.assign(Z, { cur: 0 }); z.pos = 32; z.fx = 'egg'; roll(Z, 0, 4); assert.equal(z.pos, 28); Z.cur = 0; z.pos = 3; z.fx = 'egg'; roll(Z, 0, 5); assert.equal(z.pos, 1);
-  Z.cur = 0; Z.sixes = 0; z.pos = 40; z.fx = 'egg'; roll(Z, 0, 6); assert.equal(z.pos, 34); assert.equal(Z.cur, 0); roll(Z, 0, 6); roll(Z, 0, 6); assert.equal(z.pos, 40);
+  Z.cur = 0; z.pos = 40; z.fx = 'egg'; roll(Z, 0, 6); assert.equal(z.pos, 34); assert.equal(Z.cur, 0); roll(Z, 0, 6); roll(Z, 0, 6); assert.equal(z.pos, 46);
 }
 { // desert: the worm, the laser and the plasma bomb
   const S = game(4, { 50: { t: 'worm' }, 60: { t: 'laser' }, 80: { t: 'nova' } }), [a, b, c, d] = S.players.map(p => p.token);

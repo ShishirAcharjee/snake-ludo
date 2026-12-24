@@ -241,9 +241,6 @@
       case 'card':
         SFX[GOOD[e.type] ? 'good' : 'bad'](); tell(P.name + ': ' + cell(e.type)[1], e.text);
         await (THEMES[env].crews ? detail(e.type, e.type === 'rocket' ? 1500 : 3000) : label(cell(e.type)[2], e.type, '', 1300)); break;
-      case 'dodge':
-        SFX.good(); tell(P.name + ' is safe from the ' + nameOf(e.type) + '!', 'A 6 gives another roll, so it doesn’t count.');
-        await label('সুরক্ষিত!', e.type, '', 1300); break;
       /* desert */
       case 'fx': T.fx = e.fx; board.place(V); if (e.fx) { SFX.goo(); await wait(500); } break;
       case 'zap': SFX.zap(); board.burst('zap', e.at); await wait(900); break;
@@ -270,12 +267,6 @@
       case 'saved':
         SFX.good(); tell(P.name + ' is protected from the ' + nameOf(e.type) + '!', 'The lucky bird’s light keeps you safe.');
         await label('সুরক্ষিত!', 'bird', '', 1300); break;
-      case 'sixes': {
-        const same = T.pos === e.to, bn = e.to.toLocaleString('bn-BD');
-        SFX.bad(); tell(P.name + ' rolled three 6s in a row!', e.to ? (same ? 'Stays on ' : 'Back to ') + e.to + ', and the turn ends.' : 'Back to the start.');
-        await label('পরপর তিনটি ৬!', h('div', { className: 'three' }, dieFace(6, P), dieFace(6, P), dieFace(6, P)), P.name + (!e.to ? ' আবার শুরুতে ফিরে গেল!' : same ? ' ' + bn + ' নম্বর ঘরেই থাকবে।' : ' আগের জায়গায়, ' + bn + ' নম্বর ঘরে ফিরে গেল!'), 2700, 'sixes'); if (me !== run) return;
-        board.speed(same ? 60 : FLY.slide); T.pos = e.to; T.stuck = e.stuck; board.place(V); drawPlayers(); await wait(same ? 200 : FLY.slide + 200); break;
-      }
       case 'say': tell(e.text); await wait(1000); break;
       case 'stick': T.stuck = true; board.place(V); break;
       case 'arm': P.swords = e.n; drawPlayers(); break;
@@ -349,7 +340,7 @@
       const who = lobby && lobby.mine.length > 1 ? P.name + ', ' : '', up = s => (who ? who + s : s[0].toUpperCase() + s.slice(1));
       let title = P.name + '’s turn', sub = '';
       if (V.phase === 'over') title = 'Game over';
-      else if (ready) { title = up('your turn!'); sub = V.tries ? 'No 6 yet. Try ' + (V.tries + 1) + ' of ' + E.TRIES : V.sixes === 2 ? 'Two 6s! One more takes you back' : P.token.guard ? (P.token.guard > 1 ? 'Protected for 2 rolls' : 'Protected for this roll') : P.token.fx === 'slime' ? 'Slimed: this roll counts half' : P.token.fx === 'egg' ? 'Baby alien: this roll goes backwards' : 'Tap the dice to roll'; }
+      else if (ready) { title = up('your turn!'); sub = V.tries ? 'No 6 yet. Try ' + (V.tries + 1) + ' of ' + E.TRIES : P.token.guard ? (P.token.guard > 1 ? 'Protected for 2 rolls' : 'Protected for this roll') : P.token.fx === 'slime' ? 'Slimed: this roll counts half' : P.token.fx === 'egg' ? 'Baby alien: this roll goes backwards' : 'Tap the dice to roll'; }
       else if (my) {
         title = up('curse someone'); sub = 'Who gets the curse?';
         const cast = p => act({ a: 'curse', p: p });
