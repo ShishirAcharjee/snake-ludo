@@ -51,7 +51,7 @@ After changing the rules in `js/engine.js`, run the checks:
 node tests/engine.test.js && node tests/simulate.js
 ```
 
-When you change a script or the stylesheet, raise the `?v=15` number in `index.html` so players' browsers load the new version.
+When you change a script or the stylesheet, raise the `?v=16` number in `index.html` so players' browsers load the new version.
 
 ## Credits
 

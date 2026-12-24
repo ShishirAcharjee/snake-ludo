@@ -21,7 +21,7 @@
   let env = 'classic', chosen = R.store.get(localStorage, 'sl-env');   // what is on screen, and what the start page is set to
   if (ENVS.indexOf(chosen) < 0) chosen = 'classic';
   const cell = (t, e) => THEMES[e || env].cells[t], pic = (t, size) => icon(t, size, env), nameOf = t => cell(t)[1].toLowerCase();
-  // What a cell does, in Bangla: shown on the start page, in the help and in the pop-ups.
+  // What a cell does, in Bangla: shown on the start page and in the help. The pop-ups in the game only give the name.
   const explain = (t, e) => cell(t, e)[3].replace('{curse}', E.LAYOUTS[e || env].curse[0].toLocaleString('bn-BD'));
   // Fill a rules page with one board's rules.
   function teach(box, e) {
@@ -222,14 +222,14 @@
         drawPlayers(); break;
       case 'out': T.pos = 1; board.speed(300); board.place(V); SFX.good(); drawPlayers(); tell(P.name + ' is on the board!'); await wait(550); break;
       case 'fly': { const ms = calmMotion ? 60 : FLY[e.how]; board.speed(ms); T.pos = e.to; board.place(V); drawPlayers(); await wait(ms + 120); break; }
-      case 'card': SFX[GOOD[e.type] ? 'good' : 'bad'](); tell(P.name + ': ' + cell(e.type)[1], e.text); await label(cell(e.type)[2], e.type, explain(e.type), e.type === 'bird' ? 3300 : 2100); break;
+      case 'card': SFX[GOOD[e.type] ? 'good' : 'bad'](); tell(P.name + ': ' + cell(e.type)[1], e.text); await label(cell(e.type)[2], e.type, '', 1300); break;
       case 'dodge':
         SFX.good(); tell(P.name + ' is safe from the ' + nameOf(e.type) + '!', 'A 6 gives another roll, so it doesn’t count.');
-        await label(cell(e.type)[2], e.type, '৬ উঠেছে, তাই ' + cell(e.type)[2] + ' কিছু করবে না! আরও একবার ডাইস চালো।', 2100); break;
+        await label('সুরক্ষিত!', e.type, '', 1300); break;
       case 'guard': T.guard = e.n; board.place(V); if (e.n) await wait(300); break;
       case 'saved':
         SFX.good(); tell(P.name + ' is protected from the ' + nameOf(e.type) + '!', 'The lucky bird’s light keeps you safe.');
-        await label('সুরক্ষিত!', 'bird', cell('bird')[2] + 'র আলোয় ' + cell(e.type)[2] + ' কোনো ক্ষতি করতে পারল না!', 2300); break;
+        await label('সুরক্ষিত!', 'bird', '', 1300); break;
       case 'sixes': {
         const same = T.pos === e.to, bn = e.to.toLocaleString('bn-BD');
         SFX.bad(); tell(P.name + ' rolled three 6s in a row!', e.to ? (same ? 'Stays on ' : 'Back to ') + e.to + ', and the turn ends.' : 'Back to the start.');
@@ -265,7 +265,7 @@
   }
   async function label(title, art, text, ms, cls) {
     const l = $('label'), me = run; l.hidden = true; l.getBoundingClientRect(); l.textContent = ''; l.className = cls || '';
-    l.append(typeof art === 'string' ? pic(art, 52) : art, h('div', {}, h('strong', { lang: 'bn' }, title), h('span', { lang: 'bn' }, text)));
+    l.append(typeof art === 'string' ? pic(art, 52) : art, h('div', {}, h('strong', { lang: 'bn' }, title), text ? h('span', { lang: 'bn' }, text) : null));
     l.hidden = false; await wait(ms); if (me === run) l.hidden = true;
   }
 
@@ -344,7 +344,7 @@
   let tip = 0;
   board.onCell = n => {
     const o = V && V.cells[n]; if (!o || playing) return;
-    const l = $('label'); l.textContent = ''; l.className = ''; l.append(pic(o.t, 52), h('div', {}, h('strong', { lang: 'bn' }, cell(o.t)[2]), h('span', { lang: 'bn' }, explain(o.t))));
+    const l = $('label'); l.textContent = ''; l.className = ''; l.append(pic(o.t, 52), h('div', {}, h('strong', { lang: 'bn' }, cell(o.t)[2])));
     l.hidden = false; clearTimeout(tip); tip = setTimeout(() => { if (!playing) l.hidden = true; }, 3000);
   };
 
