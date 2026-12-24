@@ -32,6 +32,11 @@
     croc(el('g', { transform: 'translate(2 8) scale(.68)' }, g));
   }
   // The picture for a type of cell, as that environment shows it.
+  function emblem(env, size) {
+    const s = el('svg', { viewBox: '0 0 512 512', width: size, height: size, 'aria-hidden': 'true', class: 'icon emblem' });
+    el('path', { d: ICONS[THEMES[env].emblem] }, s);
+    return s;
+  }
   function icon(type, size, env) {
     if (type === 'croc') { const c = el('svg', { viewBox: '-4 -14 158 122', width: size, height: size, 'aria-hidden': 'true', class: 'icon' }); croc(c); return c; }
     const s = el('svg', { viewBox: '0 0 512 512', width: size, height: size, 'aria-hidden': 'true', class: 'icon i-' + type });
@@ -222,5 +227,5 @@
     speed(ms) { this.svg.style.setProperty('--fly', ms + 'ms'); }
     hop(p) { const g = this.toks[p]; if (g) { this.layer.appendChild(g); const b = g.firstChild; b.classList.remove('hop'); b.getBoundingClientRect(); b.classList.add('hop'); } }
   }
-  self.BoardView = { Board, LOOKS, icon };
+  self.BoardView = { Board, LOOKS, icon, emblem };
 })();

@@ -22,7 +22,7 @@ Open **Settings → Pages**. Under **Branch** pick `main` and `/ (root)`, then *
 - **Create a room**, then send friends the code or the invite link.
 - Short on people? The host can add computer players, or more players sharing the same device.
 - Choose the board on the start page or in the room (the host decides), and whether players can capture each other.
-- The start page explains the rules and every cell in Bangla.
+- The start page explains the rules and every cell in Bangla, one board at a time.
 - Tap the corners icon for **full screen**. On Android, the menu then offers **Rotate screen**. On iPhone, use **Share → Add to Home Screen** and open the game from there.
 - The host's browser runs the game, so **the host must keep the page open**.
 - If someone drops out or refreshes, they can rejoin with the same code in the same browser. The computer plays for them in the meantime, and also for anyone idle for 60 seconds.
@@ -51,7 +51,7 @@ After changing the rules in `js/engine.js`, run the checks:
 node tests/engine.test.js && node tests/simulate.js
 ```
 
-When you change a script or the stylesheet, raise the `?v=12` number in `index.html` so players' browsers load the new version.
+When you change a script or the stylesheet, raise the `?v=13` number in `index.html` so players' browsers load the new version.
 
 ## Credits
 

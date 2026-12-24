@@ -70,7 +70,9 @@ fieldset span { height: 100%; align-content: center; display: grid; justify-item
 fieldset input:checked + span { border-color: var(--go); background: #e3f4eb; } fieldset input:focus-visible + span { outline: 3px solid #1668dc; }
 fieldset:disabled input { cursor: default; } fieldset:disabled input:not(:checked) + span { opacity: .45; }
 fieldset.two { grid-template-columns: 1fr 1fr; } fieldset.two small { text-align: center; }
-.envs span { align-content: start; padding: 7px 7px 9px; gap: 2px; text-align: center; font-size: 1.05rem; } .thumb { width: 100%; height: auto; display: block; border-radius: 7px; margin-bottom: 4px; } #entry .envs { margin: 6px 0 0; } #entry .envs input { min-height: 0; } #entry .envs legend { font-size: 1rem; font-weight: 600; } body.invited #homeEnvs { display: none; }
+.envs span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px 6px; text-align: center; font-size: 1.05rem; } .envs b { display: grid; font-weight: 700; } .emblem { fill: #c2410c; } [data-env=amazon] > .emblem { fill: #0a7f4f; }
+.tabs { margin: 0; background: #eaf1ed; border-radius: 12px; padding: 4px; gap: 4px; } .tabs span { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border-color: transparent; border-radius: 9px; font-size: 1.05rem; } .tabs input:checked + span { background: #fff; }
+#entry .envs { margin: 6px 0 0; } #entry .envs input { min-height: 0; } #entry .envs legend { font-size: 1rem; font-weight: 600; } body.invited #homeEnvs { display: none; }
 #startNote { text-align: center; }
 body:not(.host) .hostonly { display: none; }
 

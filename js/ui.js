@@ -1,7 +1,7 @@
 /* Snake Ludo – screens, animation and sound. */
 (function () {
   'use strict';
-  const E = self.Engine, R = self.Rooms, { Board, LOOKS, icon } = self.BoardView;
+  const E = self.Engine, R = self.Rooms, { Board, LOOKS, icon, emblem } = self.BoardView;
   const $ = id => document.getElementById(id);
   const calmMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let room = null, lobby = null, V = null, final = null, limit = 0, queue = [], playing = false, run = 0, clock = 0, sent = false;
@@ -20,26 +20,31 @@
   const THEMES = self.THEMES, ENVS = Object.keys(THEMES);
   let env = 'classic', chosen = R.store.get(localStorage, 'sl-env');   // what is on screen, and what the start page is set to
   if (ENVS.indexOf(chosen) < 0) chosen = 'classic';
-  const cell = t => THEMES[env].cells[t], pic = (t, size) => icon(t, size, env), nameOf = t => cell(t)[1].toLowerCase();
+  const cell = (t, e) => THEMES[e || env].cells[t], pic = (t, size) => icon(t, size, env), nameOf = t => cell(t)[1].toLowerCase();
   // What a cell does, in Bangla: shown on the start page, in the help and in the pop-ups.
-  const explain = t => cell(t)[3].replace('{curse}', E.LAYOUTS[env].curse[0].toLocaleString('bn-BD'));
+  const explain = (t, e) => cell(t, e)[3].replace('{curse}', E.LAYOUTS[e || env].curse[0].toLocaleString('bn-BD'));
+  // Fill a rules page with one board's rules.
+  function teach(box, e) {
+    const list = box.querySelector('.cellList'); box.dataset.env = e; list.textContent = '';
+    box.querySelector('.mouth').textContent = THEMES[e].mouth;
+    for (const t in THEMES[e].cells) list.append(h('div', {}, icon(t, 36, e), h('dt', {}, cell(t, e)[2]), h('dd', {}, explain(t, e))));
+  }
+  // The start page shows one board's rules at a time; looking at the other board's does not change the game.
+  const read = e => { tick('ruleEnv', e); teach($('learn'), e); };
   function wear(e) {
     if (ENVS.indexOf(e) < 0 || (e === env && document.documentElement.dataset.env)) return;
-    env = e; document.documentElement.dataset.env = e;
-    document.querySelectorAll('.cellList').forEach(l => { l.textContent = ''; for (const t in THEMES[e].cells) l.append(h('div', {}, pic(t, 36), h('dt', {}, cell(t)[2]), h('dd', {}, explain(t)))); });
+    env = e; document.documentElement.dataset.env = e; teach($('guide'), e);
   }
-  // The two boards side by side, drawn small.
-  function envPicker(box, name, choose) {
-    ENVS.forEach(e => {
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'thumb'); svg.setAttribute('aria-hidden', 'true');
-      new Board(svg).draw(E.makeBoard(e), e);
-      box.append(h('label', {}, h('input', { type: 'radio', name: name, value: e, onchange: () => choose(e) }), h('span', {}, svg, THEMES[e].name, h('small', {}, THEMES[e].about))));
-    });
+  function envPicker(box, name, choose, short) {
+    ENVS.forEach(e => box.append(h('label', {}, h('input', { type: 'radio', name: name, value: e, onchange: () => choose(e) }),
+      h('span', { 'data-env': e }, emblem(e, short ? 24 : 44), short ? THEMES[e].bn : h('b', {}, THEMES[e].name, h('small', {}, THEMES[e].about))))));
   }
   const tick = (name, v) => document.querySelectorAll('[name=' + name + ']').forEach(r => { r.checked = r.value === String(v); });
-  envPicker($('homeEnvs'), 'homeEnv', e => { chosen = e; R.store.set(localStorage, 'sl-env', e); wear(e); });
+  document.querySelector('#guide .rules').append(...Array.from(document.querySelector('#home .rules').children, n => n.cloneNode(true)));
+  envPicker($('homeEnvs'), 'homeEnv', e => { chosen = e; R.store.set(localStorage, 'sl-env', e); wear(e); read(e); });
   envPicker($('optEnv'), 'env', e => room.setOpts({ env: e }));
-  tick('homeEnv', chosen); wear(chosen);
+  envPicker($('ruleEnvs'), 'ruleEnv', read, true);
+  tick('homeEnv', chosen); wear(chosen); read(chosen);
 
   /* ---------- sound ---------- */
   let audio = null, soundOn = R.store.get(localStorage, 'sl-sound') !== false;
@@ -105,7 +110,7 @@
     if (room) room.leave();
     room = null; reset(); $('net').hidden = true;
     document.body.classList.remove('host', 'invited'); history.replaceState(null, '', location.pathname + location.search);
-    show('home'); wear(chosen); note(why);
+    show('home'); wear(chosen); read(chosen); note(why);
   }
   $('lobbyLeave').onclick = () => leave();
   $('gameLeave').onclick = () => { $('menu').close(); if (confirm(room && room.isHost && lobby.seats.some(s => s.kind === 'remote') ? 'You are hosting. Leaving ends the game for everyone. Leave?' : 'Leave this game?')) leave(); };
@@ -331,7 +336,6 @@
   }
 
   /* ---------- help ---------- */
-  document.querySelector('#guide .rules').append(...Array.from(document.querySelector('#home .rules').children, n => n.cloneNode(true)));
   document.querySelectorAll('[data-guide]').forEach(b => { b.onclick = () => { if ($('menu').open) $('menu').close(); $('guide').showModal(); $('guide').scrollTop = 0; }; });
   $('menuOpen').onclick = () => $('menu').showModal();
   ['guide', 'menu'].forEach(id => $(id).addEventListener('click', e => { if (e.target === $(id)) $(id).close(); }));

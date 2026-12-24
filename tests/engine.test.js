@@ -94,7 +94,7 @@ for (const env of Object.keys(E.LAYOUTS)) { // each board is the same every game
 { // every environment names and draws every cell
   globalThis.self = globalThis; require('../js/icons.js'); require('../js/themes.js');
   assert.deepEqual(Object.keys(THEMES), Object.keys(E.LAYOUTS));
-  for (const env in THEMES) for (const t in E.LAYOUTS[env]) { const c = THEMES[env].cells[t]; assert(c.length === 4 && c.every(Boolean) && (t === 'croc' || ICONS[c[0]]), env + ' ' + t); }
+  for (const env in THEMES) for (const t in E.LAYOUTS[env]) { const c = THEMES[env].cells[t]; assert(ICONS[THEMES[env].emblem] && c.length === 4 && c.every(Boolean) && (t === 'croc' || ICONS[c[0]]), env + ' ' + t); }
 }
 { // the curse: pick a rival, their token goes 20 back
   const S = game(3, { 40: { t: 'curse' } }), [a, b, c] = S.players.map(p => p.token); S.opts.capture = false;

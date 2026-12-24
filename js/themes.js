@@ -2,11 +2,12 @@
    The rules are the same everywhere (engine.js); the boards are in LAYOUTS there and the colours in style.css. */
 self.THEMES = {
   classic: {
-    name: 'Classic', about: 'Snakes, crocodiles and bombs', blades: 'Swords',
+    name: 'Classic', bn: 'ক্লাসিক', emblem: 'dice', about: 'Snakes, crocodiles and bombs', blades: 'Swords',
     home: 'HOME',
     skins: [['#2fb457', '#0d6b2c'], ['#23a9d6', '#0b5f86'], ['#ef4f4f', '#94181d'], ['#ff8a1f', '#a64700']],
     roamer: ['#33254f', '#ff4f9a'],
     fight: { sky: '#d8f0fb', ground: '#6cc0a0', croc: ['#5fb546', '#4b9c37', '#173d12'], snake: ['#2fb457', '#23964a', '#0d6b2c'] },
+    mouth: 'সাপের',
     won: { snake: 'তলোয়ার দিয়ে সাপকে হারিয়ে বেঁচে গেলে!', croc: 'তলোয়ার দিয়ে কুমিরকে হারিয়ে বেঁচে গেলে!' },
     bitten: 'কুমির কামড় দিয়ে অনেক পেছনে ছুড়ে ফেলল!',
     // type: [icon, English name, Bangla name, what it does]
@@ -26,7 +27,7 @@ self.THEMES = {
     }
   },
   amazon: {
-    name: 'Amazon Forest', about: 'Anacondas, caimans and poison frogs', blades: 'Machetes',
+    name: 'Amazon Forest', bn: 'আমাজন', emblem: 'leaf', about: 'Anacondas, caimans and poison frogs', blades: 'Machetes',
     home: 'EL DORADO',
     // The river, in cells from the top left corner. It runs past both caimans, the whirlpools and the canoes.
     river: [[8.9, -.6], [8.3, .5], [7.4, 1.5], [5.1, 2.6], [2.4, 3.4], [2.2, 4.5], [5.2, 5.4], [6.9, 6.9], [5.3, 8.4], [4.4, 9.5], [4.2, 10.6]],
@@ -34,6 +35,7 @@ self.THEMES = {
     skins: [['#8a9a2b', '#38430d', 'blotch'], ['#5e8a3a', '#213a12', 'blotch'], ['#b08a2a', '#4f3a0b', 'blotch'], ['#3f8f6b', '#123f2c', 'blotch']],
     roamer: ['#e0291f', '#14221d', 'coral'],
     fight: { sky: '#bfe3b4', ground: '#3f9fc4', croc: ['#5d6f66', '#42514a', '#10201a'], snake: ['#8a9a2b', '#66731c', '#38430d'], machete: true },
+    mouth: 'অ্যানাকোন্ডা বা প্রবাল সাপের',
     won: { snake: 'দা দিয়ে অ্যানাকোন্ডাকে হারিয়ে বেঁচে গেলে!', croc: 'দা দিয়ে কেইমানকে হারিয়ে বেঁচে গেলে!' },
     bitten: 'কেইমান কামড় দিয়ে অনেক পেছনে ছুড়ে ফেলল!',
     cells: {

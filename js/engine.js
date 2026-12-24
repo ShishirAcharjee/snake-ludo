@@ -260,6 +260,6 @@
     if (S.phase === 'curse') return { a: 'curse', p: victims(S, p).sort((a, b) => b.from - a.from)[0].p };   // whoever is furthest ahead
     return { a: 'roll' };
   }
-  const API = { GOAL, TRIES, PATH, LAYOUTS, makeBoard, create, act, bot, victims, clearOf, DANGER, isSafe, random };
+  const API = { GOAL, TRIES, PATH, LAYOUTS, create, act, bot, victims, clearOf, DANGER, isSafe, random };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Engine = API;
 })(typeof self !== 'undefined' ? self : globalThis);
