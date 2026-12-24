@@ -19,8 +19,8 @@ android {
         applicationId = "io.github.shishiracharjee.snakeludo"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     signingConfigs {
@@ -62,7 +62,7 @@ abstract class PackGame : DefaultTask() {
     @get:Inject abstract val files: FileSystemOperations
     @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val game: ConfigurableFileCollection
     @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val page: DirectoryProperty
-    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val song: ConfigurableFileCollection
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val sounds: ConfigurableFileCollection
     @get:Internal abstract val root: DirectoryProperty
     @get:OutputDirectory abstract val out: DirectoryProperty
 
@@ -71,7 +71,7 @@ abstract class PackGame : DefaultTask() {
             into(out)
             from(root) { include("js/**", "css/**", "fonts/**") }
             from(page)
-            from(song)
+            from(sounds) { into("sound") }
         }
     }
 }
@@ -80,7 +80,7 @@ val site = rootProject.layout.projectDirectory.dir("..")
 val packGame = tasks.register<PackGame>("packGame") {
     root.set(site)
     game.from(site.dir("js"), site.dir("css"), site.dir("fonts"))
-    song.from(rootProject.layout.projectDirectory.file("music/theme.mp3"))   // optional, see the README
+    sounds.from(rootProject.fileTree("music") { include("*.mp3") })   // optional, see the README
     page.set(rootProject.layout.projectDirectory.dir("web"))
 }
 androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(packGame, PackGame::out) }

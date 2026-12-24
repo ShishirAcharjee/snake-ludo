@@ -65,7 +65,7 @@
     // Fit the board to a box of w x h pixels.
     fit(w, h) {
       if (w < 10 || h < 10) return;
-      w = Math.min(w, h * 1.6); h = Math.min(h, w * 1.95);
+      w = Math.min(w, h * this.wide); h = Math.min(h, w * this.tall);
       this.svg.style.width = w + 'px'; this.svg.style.height = h + 'px';
       const m = Math.min(w, h), nw = Math.round(w / m * 50) * 2, nh = Math.round(h / m * 50) * 2;
       if (nw === W && nh === H) return;
@@ -313,5 +313,6 @@
     speed(ms) { this.svg.style.setProperty('--fly', ms + 'ms'); }
     hop(p) { const g = this.toks[p]; if (g) { this.layer.appendChild(g); const b = g.firstChild; b.classList.remove('hop'); b.getBoundingClientRect(); b.classList.add('hop'); } }
   }
+  Board.prototype.wide = 1.6; Board.prototype.tall = 1.95;   // how far the cells may stretch
   self.BoardView = { Board, LOOKS, icon, emblem };
 })();

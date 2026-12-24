@@ -62,6 +62,18 @@
     else if (mine && e.e === 'fight') setTimeout(() => buzz(e.win ? 'good' : 'bad'), 1100);
   });
 
+  /* ---------- recorded sounds: dice, bad, sword, chest and bonus, from android/music; without one, js/ui.js makes its own ---------- */
+  const clips = {}, Ctx = self.AudioContext, speaker = Ctx && new Ctx();
+  if (speaker) {
+    ['dice', 'bad', 'sword', 'chest', 'bonus'].forEach(n => fetch('sound/' + n + '.mp3').then(r => (r.ok ? r.arrayBuffer() : null)).then(b => (b && b.byteLength ? speaker.decodeAudioData(b) : null)).then(d => { if (d) clips[n] = d; }).catch(() => { /* not there */ }));
+    addEventListener('pointerdown', () => { if (speaker.state === 'suspended') speaker.resume(); }, { passive: true });
+  }
+  self.SL_SKIN.clip = (name, delay) => {
+    if (!clips[name] || speaker.state !== 'running') return false;
+    const s = speaker.createBufferSource(); s.buffer = clips[name]; s.connect(speaker.destination); s.start(speaker.currentTime + delay); return true;
+  };
+  Object.assign(self.BoardView.Board.prototype, { wide: 1.8, tall: 2.15 });
+
   /* ---------- theme song: on every screen but the game, if android/music/theme.mp3 was there at build time ---------- */
   const song = new Audio(); let fade = 0;
   song.loop = true;
@@ -69,12 +81,12 @@
     if (!song.src) return;
     const on = $('sound').getAttribute('aria-pressed') === 'true' && screenNow !== 'game' && !document.hidden;
     clearInterval(fade);
-    if (on) { song.volume = .7; song.play().catch(() => { /* a browser waits for the first tap */ }); }
+    if (on) { song.volume = .5; song.play().catch(() => { /* a browser waits for the first tap */ }); }
     else if (screenNow !== 'game' || document.hidden || song.paused) song.pause();
     else fade = setInterval(() => { if (song.volume > .06) song.volume -= .05; else { clearInterval(fade); song.pause(); song.currentTime = 0; } }, 60);
   }
   // Loaded whole, so that it can start over without a server that knows how to send parts of a file.
-  fetch('theme.mp3').then(r => (r.ok ? r.blob() : null)).then(b => { if (b && b.size) { song.src = URL.createObjectURL(new Blob([b], { type: 'audio/mpeg' })); tune(); } }).catch(() => { /* no song */ });
+  fetch('sound/theme.mp3').then(r => (r.ok ? r.blob() : null)).then(b => { if (b && b.size) { song.src = URL.createObjectURL(new Blob([b], { type: 'audio/mpeg' })); tune(); } }).catch(() => { /* no song */ });
   addEventListener('pointerdown', () => { if (song.paused) tune(); }, { passive: true });
 
   /* ---------- lobby ---------- */
@@ -129,6 +141,7 @@
     $('openJoin').onclick = openJoin;
     $('joinBox').addEventListener('close', () => { msg.textContent = ''; entry.insertBefore(msg, $('playHere')); });
     $('code').addEventListener('input', () => { msg.textContent = ''; });
+    $('quit').hidden = !self.Native; $('quit').onclick = () => native('quit');
     $('openRules').onclick = () => { $('rulesBox').showModal(); $('rulesBox').scrollTop = 0; };
 
     const drawSound = () => { $('homeSound').setAttribute('aria-pressed', $('sound').getAttribute('aria-pressed')); };

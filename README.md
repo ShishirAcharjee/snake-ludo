@@ -72,7 +72,16 @@ When you change a script or the stylesheet, raise the `?v=22` number in `index.h
 
 The build copies `js/`, `css/` and `fonts/` into the app, so a change to the rules or boards reaches both. The ids in `android/web/index.html` have to match the ones `js/ui.js` looks for.
 
-To add a theme song, put it at `android/music/theme.mp3` before building. It plays on the start and room screens and follows the sound button. That folder is not in the repository, because this repository is public and most songs may not be shared.
+To give the app recorded sounds, put any of these in `android/music/` before building. What is missing falls back to the website's own sounds. That folder is not in the repository, because this repository is public and most songs and sounds may not be shared.
+
+| File | When it plays |
+| --- | --- |
+| `theme.mp3` | On the start and room screens |
+| `dice.mp3` | Rolling the dice |
+| `bad.mp3` | Snake and crocodile bites, and every other cell that hurts |
+| `sword.mp3` | Finding a sword, and winning a fight with it |
+| `chest.mp3` | Lucky star and lucky toucan |
+| `bonus.mp3` | Balloon or vine, speed boost or canoe, rocket |
 
 To build it, open the `android` folder in Android Studio and press Run, or with the Android SDK installed:
 

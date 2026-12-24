@@ -166,6 +166,8 @@ class MainActivity : ComponentActivity() {
             requestedOrientation = if (tall) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
         }
 
+        @JavascriptInterface fun quit() = runOnUiThread { finishAndRemoveTask() }
+
         @JavascriptInterface fun haptic(kind: String) = vibrate(kind)
     }
 

@@ -69,28 +69,27 @@ fieldset input:checked + span { background: #fff; border-color: var(--sun-edge);
 #lobby .go { display: grid; gap: 8px; } #startNote:empty { display: none; }
 #startNote { justify-self: center; background: #fff; border-radius: 14px; padding: 6px 14px; font-weight: 600; }
 
-/* game */
-#game { gap: 8px; padding: calc(var(--st) + 6px) calc(var(--sr) + 10px) calc(var(--sb) + 10px) calc(var(--sl) + 10px); grid-template: 'bar' 52px 'stage' minmax(0, 1fr) 'dock' 88px / minmax(0, 1fr); height: 100%; }
+/* game: two thin strips, and the board gets everything else */
+#game { gap: 4px; padding: calc(var(--st) + 3px) calc(var(--sr) + 3px) calc(var(--sb) + 4px) calc(var(--sl) + 3px); grid-template: 'bar' 36px 'stage' minmax(0, 1fr) 'dock' 50px / minmax(0, 1fr); height: 100%; }
 #full { display: none !important; }
-.stage { overflow: visible; margin: 5px 4px 9px; } #board { border-radius: 12px; background: var(--grout); box-shadow: 0 0 0 5px var(--frame), 0 6px 0 5px var(--frame-low), 0 14px 0 5px #0a1f2c33; }
-.cell { rx: 13px; stroke: var(--grout); stroke-width: 6; } .tile { rx: 11px; stroke: #14221d1f; stroke-width: 2; }
-.bar { gap: 8px; padding: 0; align-items: stretch; } .bar .round { align-self: center; width: 44px; height: 44px; }
-#players { gap: 6px; }
-#players li { --pod: #fff; position: relative; grid-template-columns: 28px minmax(0, 1fr); column-gap: 6px; border: 0; border-radius: 15px; padding: 5px 6px 8px; background: var(--pod); box-shadow: 0 3px 0 #0f2a3a3d; overflow: hidden; }
-#players li::before { content: attr(data-initial); grid-row: 1 / 3; width: 28px; height: 28px; align-self: center; border-radius: 50%; display: grid; place-items: center; padding-top: 2px; background: var(--c); color: #fff; font-weight: 800; font-size: 1rem; line-height: 1; } #players li[style*='#ffc400']::before { color: var(--ink); }
-#players li::after { content: ''; position: absolute; inset: auto 0 0; height: 5px; background: linear-gradient(var(--c) 0 0) 0 / calc(var(--at) * 1%) no-repeat #dde6eb; }
-#players li.now { background: #fff6d6; box-shadow: 0 0 0 3px var(--sun), 0 3px 0 3px var(--sun-edge); }
-#players b { font-size: .88rem; } .pips { font-size: .86rem; font-weight: 700; } .pips i { display: none; }
-#players:has(li:nth-child(4)) li { grid-template-columns: 22px minmax(0, 1fr); column-gap: 4px; padding-inline: 4px; } #players:has(li:nth-child(4)) li::before { width: 22px; height: 22px; font-size: .8rem; } #players:has(li:nth-child(4)) b { font-size: .8rem; }
-#dock, #dock.mine { margin: 0; border-radius: 24px; padding: 8px 20px 8px 10px; gap: 18px; flex-direction: row; box-shadow: 0 5px 0 #0f2a3a3d; }
-#dock.mine { background: #fff; box-shadow: 0 0 0 4px var(--sun), 0 5px 0 4px var(--sun-edge); }
-#status { font-size: 1.35rem; font-weight: 800; } #sub { font-size: 1rem; }
-#die { width: 72px; height: 72px; border-radius: 20px; display: grid; place-items: center; }
-#choices { gap: 8px; } .pick, .picking #sub:not(:empty) + #choices .pick { height: 44px; border-radius: 14px; font-size: 1rem; } .picking #die { display: none; } .picking #sub { font-weight: 700; color: var(--ink); margin-bottom: 4px; }
+.stage { overflow: visible; margin: 2px; } #board { border-radius: 7px; background: var(--grout); box-shadow: 0 0 0 2.5px var(--frame); }
+.cell { rx: 11px; stroke: var(--grout); stroke-width: 5; } .tile { rx: 10px; stroke: #14221d1f; stroke-width: 2; }
+.bar { gap: 4px; padding: 0; align-items: stretch; } .bar .round { position: relative; width: 36px; height: 36px; border-radius: 11px; box-shadow: none; } .bar .round::after { content: ''; position: absolute; inset: -6px; }
+#players { gap: 4px; }
+#players li { position: relative; grid-template-columns: 24px minmax(0, 1fr); column-gap: 5px; row-gap: 0; border: 0; border-radius: 11px; padding: 2px 5px 4px; background: #fff; overflow: hidden; }
+#players li::before { content: attr(data-initial); grid-row: 1 / 3; width: 24px; height: 24px; align-self: center; border-radius: 50%; display: grid; place-items: center; padding-top: 2px; background: var(--c); color: #fff; font-weight: 800; font-size: .88rem; line-height: 1; } #players li[style*='#ffc400']::before { color: var(--ink); }
+#players li::after { content: ''; position: absolute; inset: auto 0 0; height: 3px; background: linear-gradient(var(--c) 0 0) 0 / calc(var(--at) * 1%) no-repeat #dde6eb; }
+#players li.now { background: #ffe9a3; box-shadow: inset 0 0 0 2.5px var(--sun-edge); }
+#players b { font-size: .8rem; line-height: 1.1; } .pips { font-size: .8rem; font-weight: 700; height: 12px; } .pips i { display: none; }
+#dock, #dock.mine { margin: 0; border-radius: 14px; padding: 3px 14px 3px 8px; gap: 12px; flex-direction: row; box-shadow: none; }
+#dock.mine { background: #fff6d6; box-shadow: inset 0 0 0 3px var(--sun-edge); }
+#status { font-size: 1.12rem; font-weight: 800; line-height: 1.1; } #sub { font-size: .9rem; }
+#die { border-radius: 12px; display: grid; place-items: center; }
+#choices { gap: 6px; } .picking #die { display: none; } .picking .talk { display: flex; align-items: center; gap: 8px; } .picking #sub { flex: 0 0 74px; white-space: normal; font-weight: 700; color: var(--ink); } .picking #choices { flex: 1; min-width: 0; } .pick, .picking #sub:not(:empty) + #choices .pick { height: 40px; border-radius: 12px; font-size: 1rem; }
 #label { border-radius: 24px; box-shadow: 0 0 0 5px var(--sun), 0 8px 0 5px var(--sun-edge), 0 18px 40px 5px #0a1f2c80; } #label.threat, #label.aliens { box-shadow: 0 10px 0 #0a1f2c40; }
 
-/* the dice: the website's, a little bigger */
-.d6 { width: 60px; height: 60px; border-radius: 15px; padding: 8px; } .d6 i { width: 11px; height: 11px; }
+/* the dice: the website's */
+.d6 { width: 42px; height: 42px; border-radius: 11px; padding: 5px; } .d6 i { width: 8px; height: 8px; }
 
 /* whose token it is: an arrow and a ring around the one to move */
 .here .finder { display: block; } .finder circle { fill: none; } .ring1 { stroke: var(--ink); stroke-width: 15; } .ring2 { stroke: var(--sun); stroke-width: 8; } .finder circle { animation: ring 1s ease-in-out infinite; } @keyframes ring { 50% { r: 54px; } }
@@ -114,16 +113,18 @@ dialog.page { max-width: 100%; height: 100%; max-height: 100%; border-radius: 0;
 
 /* small phones */
 @media (max-height: 700px) and (max-aspect-ratio: 1/1) { h1 i { width: 40px; height: 40px; font-size: 1.8rem; border-radius: 10px; } #home, #entry { gap: 9px; } .envs span { min-height: 70px; padding: 5px 4px; } .envs .emblem { width: 28px; height: 28px; } .btn.big { min-height: 60px; font-size: 1.25rem; } .ticket { gap: 4px; } }
-@media (max-width: 350px) { #status { font-size: 1.15rem; } #dock { gap: 10px; } }
+@media (max-width: 350px) { #status { font-size: 1rem; } #dock { gap: 8px; } }
 /* sideways and tablets */
 @media (min-aspect-ratio: 1/1) {
   #home.screen { max-width: 1040px; grid-template: 'top top' auto 'worlds logo' auto 'worlds entry' auto / minmax(0, 1fr) minmax(0, 400px); column-gap: 24px; align-content: stretch; align-items: stretch; grid-template-rows: auto auto minmax(0, 1fr); }
   #home > .top { grid-area: top; } .me { max-width: 320px; margin-right: auto; } #home h1 { grid-area: logo; margin: 0; align-self: end; } #worlds { grid-area: worlds; margin: 0; } #entry { grid-area: entry; align-content: center; align-self: center; }
   .slide { flex-basis: 100cqw; } #worlds::before, #worlds::after { display: none; } .slab { width: min(70cqw, 78cqh); }
   #lobby { max-width: 900px; } .scroll { grid-template-columns: 1fr 1fr; } .scroll > .card { align-self: stretch; } .solo .scroll { grid-template-columns: 1fr 1fr; } .online + .card { grid-row: span 2; } .solo .online + .card { grid-row: auto; }
-  #game { --side: clamp(200px, 27vw, 330px); gap: 10px 16px; grid-template: 'stage bar' auto 'stage dock' minmax(0, 1fr) / minmax(0, 1fr) var(--side); }
-  .bar { flex-wrap: wrap; justify-content: flex-end; align-content: start; } #players { order: 1; flex: 1 0 100%; } #players li { min-height: 46px; }
-  #dock, #dock.mine { flex-direction: column; align-self: end; gap: 6px; padding: 12px; } #choices, #choices:not(:empty) { grid-template-columns: repeat(2, minmax(0, 1fr)); } .talk { min-height: 48px; }
+  #game { --side: clamp(150px, 19vw, 250px); gap: 6px; grid-template: 'stage bar' auto 'stage dock' minmax(0, 1fr) / minmax(0, 1fr) var(--side); }
+  .bar { flex-wrap: wrap; justify-content: flex-end; align-content: start; } #players { order: 1; flex: 1 0 100%; } #players li { min-height: 40px; }
+  #dock, #dock.mine { flex-direction: column; align-self: end; gap: 4px; padding: 10px 8px; } .d6 { width: 60px; height: 60px; border-radius: 15px; padding: 8px; } .d6 i { width: 11px; height: 11px; } .talk { min-height: 40px; }
+  .picking .talk { flex-direction: column; } .picking #sub { flex: none; } #choices, .picking #choices { flex: none; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (min-aspect-ratio: 1/1) and (max-height: 520px) { h1 span { gap: 3px; } #home h1 { display: flex; justify-content: center; gap: 12px; } h1 i { width: 32px; height: 32px; font-size: 1.4rem; border-radius: 8px; padding-top: 3px; } #home, #entry { gap: 7px !important; } .envs span { flex-direction: row; min-height: 44px; padding: 3px; font-size: .85rem; } .envs .emblem { width: 22px; height: 22px; } .btn.big { min-height: 54px; font-size: 1.15rem; } #home .btn { min-height: 46px; } #home, #game { padding-top: calc(var(--st) + 8px); padding-bottom: calc(var(--sb) + 10px); } }
-@media (min-aspect-ratio: 1/1) and (min-height: 560px) { #game { padding: calc(var(--st) + 20px) calc(var(--sr) + 24px) calc(var(--sb) + 24px) calc(var(--sl) + 24px); } #die { width: 128px; height: 128px; } .d6 { width: 100px; height: 100px; border-radius: 24px; padding: 14px; } .d6 i { width: 18px; height: 18px; } #players li, #players:has(li:nth-child(4)) li { min-height: 66px; grid-template-columns: 36px minmax(0, 1fr); column-gap: 10px; } #players li::before, #players:has(li:nth-child(4)) li::before { width: 36px; height: 36px; font-size: 1.2rem; } #players b, #players:has(li:nth-child(4)) b { font-size: 1.05rem; } .slab { width: min(70cqw, 74cqh); } }
+@media (min-aspect-ratio: 1/1) and (max-height: 520px) { h1 span { gap: 3px; } #home h1 { display: flex; justify-content: center; gap: 12px; } h1 i { width: 32px; height: 32px; font-size: 1.4rem; border-radius: 8px; padding-top: 3px; } #home, #entry { gap: 7px !important; } .envs span { flex-direction: row; min-height: 44px; padding: 3px; font-size: .85rem; } .envs .emblem { width: 22px; height: 22px; } .btn.big { min-height: 54px; font-size: 1.15rem; } #home .btn { min-height: 46px; } #home { padding-top: calc(var(--st) + 8px); padding-bottom: calc(var(--sb) + 10px); } }
+@media (min-aspect-ratio: 1/1) and (min-height: 560px) { #game { padding: calc(var(--st) + 8px) calc(var(--sr) + 8px) calc(var(--sb) + 8px) calc(var(--sl) + 8px); } .d6 { width: 90px; height: 90px; border-radius: 22px; padding: 12px; } .d6 i { width: 16px; height: 16px; } #players li { min-height: 52px; } .slab { width: min(70cqw, 74cqh); } }
+@media (max-width: 380px) { #home header { gap: 6px; } #home header .round { width: 42px; height: 42px; } .me svg { display: none; } }

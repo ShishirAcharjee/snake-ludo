@@ -63,8 +63,11 @@
     g.gain.setValueAtTime(vol || .12, s); g.gain.exponentialRampToValueAtTime(.001, s + len);
     o.connect(g).connect(audio.destination); o.start(s); o.stop(s + len);
   }
+  // The app can have recorded sounds for some of these: clip() is true if it played one.
+  const clip = (name, delay) => !!(name && SKIN.clip && soundOn && !document.hidden && SKIN.clip(name, delay || 0));
+  const CLIPS = { star: 'chest', bird: 'chest', balloon: 'bonus', boost: 'bonus', rocket: 'bonus', sword: 'sword' };
   const SFX = {
-    step: () => tone(420, 0, .06), roll: () => { for (let i = 0; i < 5; i++) tone(180 + Math.random() * 160, i * .08, .05, 'square', .05); },
+    step: () => tone(420, 0, .06), roll: () => { if (!clip('dice')) for (let i = 0; i < 5; i++) tone(180 + Math.random() * 160, i * .08, .05, 'square', .05); },
     good: () => [523, 659, 784].forEach((f, i) => tone(f, i * .08, .2)), bad: () => tone(330, 0, .5, 'sawtooth', .08, 80),
     turn: () => [660, 880].forEach((f, i) => tone(f, i * .1, .14)),
     curse: () => { tone(330, 0, .5, 'sawtooth', .07, 110); tone(311, .3, .9, 'sine', .12, 80); },
@@ -73,8 +76,8 @@
     pop: () => tone(300, 0, .12, 'sine', .09, 900), gulp: () => { tone(500, 0, .35, 'sine', .14, 90); tone(120, .3, .2, 'square', .05, 60); }, goo: () => [220, 180, 240].forEach((f, i) => tone(f, i * .09, .14, 'sine', .12, f * .6)),
     zap: () => { for (let i = 0; i < 4; i++) tone(1900 - i * 250, i * .08, .1, 'sawtooth', .06, 300); },
     boom: () => { tone(140, 0, .8, 'sawtooth', .13, 35); tone(75, 0, .9, 'square', .09, 30); }, ufo: () => { for (let i = 0; i < 7; i++) tone(i % 2 ? 620 : 480, i * .17, .2, 'sine', .08, i % 2 ? 480 : 620); },
-    slash: () => { tone(200, .5, .3, 'sawtooth', .06, 90); tone(1800, 1.25, .18, 'sawtooth', .08, 500); [523, 784, 1047].forEach((f, i) => tone(f, 1.7 + i * .1, .2)); },
-    bite: () => { tone(200, .3, .4, 'sawtooth', .06, 90); tone(120, .95, .2, 'square', .12, 60); tone(700, 1.15, .7, 'sine', .12, 150); },
+    slash: () => { tone(200, .5, .3, 'sawtooth', .06, 90); if (!clip('sword', 1.2)) tone(1800, 1.25, .18, 'sawtooth', .08, 500); [523, 784, 1047].forEach((f, i) => tone(f, 1.7 + i * .1, .2)); },
+    bite: () => { tone(200, .3, .4, 'sawtooth', .06, 90); if (clip('bad', .95)) return; tone(120, .95, .2, 'square', .12, 60); tone(700, 1.15, .7, 'sine', .12, 150); },
     win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * .13, .28))
   };
   addEventListener('pointerdown', () => { const A = self.AudioContext || self.webkitAudioContext; if (!audio && A) audio = new A(); if (audio && audio.state === 'suspended') audio.resume(); }, { passive: true });
@@ -244,7 +247,7 @@
         if (up) { board.launch(e.p, pad, e.to); SFX.launch(); if (!calmMotion) { board.shiver(e.p, true); await wait(500); if (me !== run) return; board.shiver(e.p, false); } }
         const ms = calmMotion ? 60 : FLY[e.how]; board.speed(ms); T.pos = e.to; board.place(V); drawPlayers(); await wait(ms + 120); if (up && me === run) { board.land(e.p, pad); board.burst('warp', e.to); } break; }
       case 'card':
-        SFX[GOOD[e.type] ? 'good' : 'bad'](); tell(P.name + ': ' + cell(e.type)[1], e.text);
+        if (!clip(GOOD[e.type] ? CLIPS[e.type] : 'bad')) SFX[GOOD[e.type] ? 'good' : 'bad'](); tell(P.name + ': ' + cell(e.type)[1], e.text);
         await (THEMES[env].crews ? detail(e.type, e.type === 'rocket' ? 1500 : 3000) : label(cell(e.type)[2], e.type, '', 1300)); break;
       /* desert */
       case 'fx': T.fx = e.fx; board.place(V); if (e.fx) { SFX.goo(); await wait(500); } break;
