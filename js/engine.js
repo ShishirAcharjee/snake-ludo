@@ -53,7 +53,7 @@
     bird: [6, 25, 41, 70],   // a star that also protects you
     boost: [5, 46, 62, 92]
   };
-  /* The desert has fewer fixed cells, because two kinds of aliens take turns there: one round of peace, then a crew
+  /* The desert has fewer fixed cells, because two kinds of aliens take turns there: PEACE rounds without them, then a crew
      stays for VISIT rounds and drops DROPS more special traps in each of them. Then those are cleared for the next peace. */
   LAYOUTS.desert = {
     snake: { 28: 13, 56: 35, 64: 43, 93: 71 },
@@ -63,12 +63,12 @@
     hole: [61, 88]
   };
   const CREWS = { glorp: ['slime', 'egg', 'worm'], zyrax: ['laser', 'nova'] };
-  const DROPS = 2, VISIT = 6, AIMED = 1;   // AIMED: how many of a round's traps land just ahead of somebody
+  const PEACE = 2, DROPS = 2, VISIT = 6, AIMED = 1;   // AIMED: how many of a round's traps land just ahead of somebody
   const NOVA = 6, NOVA_BACK = 10;          // how far a plasma bomb reaches, and how far it throws
   // Who is there in this round: null in peace, or { crew, n } with n counting from 1 to VISIT.
   function visitIn(round) {
-    const names = Object.keys(CREWS), n = round % (VISIT + 1);
-    return n ? { crew: names[Math.floor(round / (VISIT + 1)) % names.length], n: n } : null;
+    const names = Object.keys(CREWS), cycle = PEACE + VISIT, n = round % cycle - PEACE + 1;
+    return n > 0 ? { crew: names[Math.floor(round / cycle) % names.length], n: n } : null;
   }
   function makeBoard(env) {
     const cells = {}, LAYOUT = LAYOUTS[env];
@@ -265,7 +265,8 @@
   // A new round in the desert: a crew arrives, drops more traps, or leaves.
   function invade(G, round) {
     const S = G.S, was = S.visit, now = S.visit = visitIn(round);
-    if (!now) { S.cells = makeBoard('desert'); G.ev.push({ e: 'peace', crew: was && was.crew }); return; }
+    if (!now && !was) return;   // still quiet
+    if (!now) { S.cells = makeBoard('desert'); G.ev.push({ e: 'peace', crew: was.crew }); return; }
     const kinds = CREWS[now.crew], add = [], under = [].concat(...Object.keys(S.cells).filter(n => S.cells[n].to).map(n => covered(+n, S.cells[n].to))), here = S.players.map(x => x.token.pos), out = here.filter(n => n > 0 && n < GOAL);
     // Never on a cell with a token, never on or under a snake or the path of a rocket, and never beside another danger: at least half of the rolls from any cell are free of traps.
     const trap = n => !!S.cells[n] && S.cells[n].t !== 'rocket';
@@ -306,6 +307,6 @@
     if (S.phase === 'curse') return { a: 'curse', p: victims(S, p).sort((a, b) => b.from - a.from)[0].p };   // whoever is furthest ahead
     return { a: 'roll' };
   }
-  const API = { GOAL, TRIES, PATH, LAYOUTS, CREWS, VISIT, DROPS, NOVA, NOVA_BACK, visitIn, create, act, bot, victims, clearOf, DANGER, random };
+  const API = { GOAL, TRIES, PATH, LAYOUTS, CREWS, PEACE, VISIT, DROPS, NOVA, NOVA_BACK, visitIn, create, act, bot, victims, clearOf, DANGER, random };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Engine = API;
 })(typeof self !== 'undefined' ? self : globalThis);

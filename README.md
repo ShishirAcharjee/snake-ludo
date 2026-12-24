@@ -13,7 +13,7 @@ There are three boards. All of them are about equally hard. The first two are th
 
 The third one has guests:
 
-- **Alien Desert**: cross the sand to the oasis on 100. Rattlesnakes, quicksand, scorpions, sandstorms and 3 rockets are always in the same cells. After one quiet round the slimy Glorp land for 6 rounds and drop 2 special traps in each of them: slime (your next roll counts half), an egg (a baby alien makes you walk backwards) and a sand worm. Then those vanish for one round of peace, and the robot Zyrax come for 6 rounds with lasers (miss a turn) and plasma bombs (everyone nearby is blown back). And so on, in turns. A trap never lands on a cell with a token. The lamps on the ship show how many rounds the aliens stay.
+- **Alien Desert**: cross the sand to the oasis on 100. Rattlesnakes, quicksand, scorpions, sandstorms and 3 rockets are always in the same cells. After 2 quiet rounds the slimy Glorp land for 6 rounds and drop 2 special traps in each of them: slime (your next roll counts half), an egg (a baby alien makes you walk backwards) and a sand worm. Then those vanish for 2 rounds of peace, and the robot Zyrax come for 6 rounds with lasers (miss a turn) and plasma bombs (everyone nearby is blown back). And so on, in turns. A trap never lands on a cell with a token. The lamps on the ship show how many rounds the aliens stay.
 
 To change a board, edit `LAYOUTS` in `js/engine.js`; its names and pictures are in `js/themes.js` and its colours in `css/style.css`.
 
@@ -56,7 +56,7 @@ After changing the rules in `js/engine.js`, run the checks:
 node tests/engine.test.js && node tests/simulate.js
 ```
 
-When you change a script or the stylesheet, raise the `?v=20` number in `index.html` so players' browsers load the new version.
+When you change a script or the stylesheet, raise the `?v=21` number in `index.html` so players' browsers load the new version.
 
 ## Credits
 

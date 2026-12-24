@@ -182,7 +182,7 @@
     } else if (m.t === 'state') {
       sent = false; limit = m.limit;
       if (!m.ev || !V) {
-        run++; queue = []; playing = false; V = final = m.state; wear(V.opts.env); $('label').hidden = true;
+        run++; queue = []; playing = false; V = final = m.state; wear(V.opts.env); $('label').hidden = true; board.settle();
         if (m.state.phase !== 'over' && $('over').open) $('over').close();
         show('game'); awake();
         settle();
@@ -261,7 +261,7 @@
         board.park(V); await wait(350); break;
       }
       case 'peace':
-        tell('The aliens are gone!', 'One round of peace.'); SFX.good(); V.visit = null; for (const n in V.cells) if (Object.values(E.CREWS).some(c => c.indexOf(V.cells[n].t) >= 0)) delete V.cells[n]; board.place(V);
+        tell('The aliens are gone!', E.PEACE + ' rounds of peace.'); SFX.good(); V.visit = null; for (const n in V.cells) if (Object.values(E.CREWS).some(c => c.indexOf(V.cells[n].t) >= 0)) delete V.cells[n]; board.place(V);
         await label('শান্তি!', emblem('desert', 52), '', 1200); break;
       case 'guard': T.guard = e.n; board.place(V); if (e.n) await wait(300); break;
       case 'saved':

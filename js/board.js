@@ -158,6 +158,11 @@
       g.firstChild.querySelector('.ride').setAttribute('transform', 'rotate(' + (Math.atan2(v.y - u.y, v.x - u.x) * 180 / Math.PI + 90) + ') scale(1.5)');
       g.classList.add('riding'); if (pad) pad.classList.add('empty'); this.layer.appendChild(g); this.burst('smoke', a);
     }
+    // Stop every animation halfway: the state was sent again.
+    settle() {
+      for (const p in this.toks) { this.toks[p].classList.remove('riding'); this.toks[p].firstChild.classList.remove('sunk', 'shiver'); }
+      for (const n in this.laid) this.laid[n].classList.remove('empty');
+    }
     shiver(p, on) { const g = this.toks[p]; if (g) g.firstChild.classList.toggle('shiver', on); }
     land(p, a) { const g = this.toks[p], pad = this.laid[a]; if (g) g.classList.remove('riding'); if (pad) pad.classList.remove('empty'); }
     // The number of a cell steps aside into the corner while there is a trap on it.

@@ -79,14 +79,15 @@ const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
   again(S); a.pos = 58; roll(S, 0, 2); assert(S.players[0].skip); S.players[0].skip = false;
   again(S); a.pos = 78; b.pos = 86; c.pos = 100; d.pos = 87; const ev = roll(S, 0, 2); assert.deepEqual([a.pos, b.pos, c.pos, d.pos], [70, 76, 100, 87]); assert.equal(ev.find(e => e.e === 'blast').hits.length, 2);
 }
-{ // the desert starts with its fixed cells; one round of peace, six of slime aliens, peace, six of robots, and so on
+{ // the desert starts with its fixed cells; two rounds of peace, six of slime aliens, peace, six of robots, and so on
   const S = E.create([{ name: 'a' }, { name: 'b' }], { env: 'desert' }), seen = [], first = JSON.stringify(S.cells), fixed = Object.keys(S.cells), L = E.LAYOUTS.desert, ends = Object.values(L.snake).concat(Object.values(L.rocket));
   assert.equal(Object.keys(L.rocket).length, 3); assert.equal(Object.keys(L.snake).length, 4); for (const n in L.rocket) assert(L.rocket[n] > n); for (const n in L.snake) assert(L.snake[n] < n);
   assert.equal(new Set(ends).size, 7); ends.forEach(n => assert(!S.cells[n], 'a snake or a rocket lets go on a plain cell'));
   fixed.forEach(n => { if (E.DANGER[S.cells[n].t]) for (const k of [1, 2]) assert(!E.DANGER[(S.cells[+n + k] || {}).t], 'dangers are spread out'); });
-  for (let k = 0; k < 60; k++) {
+  for (let k = 0; k < 70; k++) {
     S.players.forEach(p => { p.token.pos = 0; p.skip = false; }); S.tries = 1; S.phase = 'roll'; const ev = roll(S, S.cur, 1).filter(e => e.e === 'wave' || e.e === 'peace');
-    assert.equal(ev.length, k % 2);   // once a round, when the turn is back at the first player
+    const at = S.rounds % 8;   // something happens once a round, when the turn is back at the first player, but not in the second round of peace
+    assert.equal(ev.length, k % 2 && S.rounds > 1 && at !== 1 ? 1 : 0); if (at < 2) assert.equal(JSON.stringify(S.cells), first);
     ev.forEach(e => {
       const own = Object.keys(S.cells).filter(n => !fixed.includes(n)); seen.push(e.e === 'peace' ? '-' : e.crew[0] + e.n);
       assert.equal(own.length, e.e === 'peace' ? 0 : e.n * 2); own.forEach(n => assert(E.CREWS[e.crew].includes(S.cells[n].t) && !ends.includes(+n)));
