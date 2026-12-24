@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-512.png">
-<link rel="stylesheet" href="css/style.css?v=11">
+<link rel="stylesheet" href="css/style.css?v=12">
 </head>
 <body>
 <noscript>Snake Ludo needs JavaScript to run.</noscript>
@@ -21,6 +21,7 @@
   <form id="entry" class="card" autocomplete="off">
     <label for="name">Your name</label>
     <input id="name" maxlength="14">
+    <fieldset id="homeEnvs" class="two envs"><legend>Choose a board</legend></fieldset>
     <button type="submit" id="create" class="btn main">Create a room</button>
     <div class="or"><span>or</span></div>
     <label for="code">Have a room code?</label>
@@ -65,6 +66,7 @@
     </div>
   </div>
   <div class="card">
+    <fieldset id="optEnv" class="two envs"><legend>Board</legend></fieldset>
     <fieldset id="optCapture" class="two"><legend>Capture rivals</legend>
       <label><input type="radio" name="capture" value="0"><span>Off<small>Everyone is safe</small></span></label>
       <label><input type="radio" name="capture" value="1"><span>On<small>Land on a rival to send them back</small></span></label>
@@ -117,13 +119,14 @@
 </div></dialog>
 <dialog id="over"><div class="dlg"></div></dialog>
 
-<script src="js/config.js?v=11"></script>
+<script src="js/config.js?v=12"></script>
 <script src="js/peerjs.min.js"></script>
-<script src="js/icons.js?v=11"></script>
-<script src="js/engine.js?v=11"></script>
-<script src="js/room.js?v=11"></script>
-<script src="js/board.js?v=11"></script>
-<script src="js/scene.js?v=11"></script>
-<script src="js/ui.js?v=11"></script>
+<script src="js/icons.js?v=12"></script>
+<script src="js/engine.js?v=12"></script>
+<script src="js/themes.js?v=12"></script>
+<script src="js/room.js?v=12"></script>
+<script src="js/board.js?v=12"></script>
+<script src="js/scene.js?v=12"></script>
+<script src="js/ui.js?v=12"></script>
 </body>
 </html>

@@ -76,15 +76,25 @@ const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
   again(S); t.pos = 18; roll(S, 0, 2); assert.equal(me.swords, 0);
   again(S); t.pos = 18; roll(S, 0, 2); assert.equal(t.pos, 6); assert.equal(S.players[1].swords, 0);
 }
-{ // the board is the same every game, dangers are spread out, and a game does not change the next one
-  const make = () => E.create([{ name: 'a' }, { name: 'b' }], { capture: true }), S = make(), c = S.cells, all = Object.keys(c).map(Number), count = {};
+for (const env of Object.keys(E.LAYOUTS)) { // each board is the same every game, dangers are spread out, and a game does not change the next one
+  const make = () => E.create([{ name: 'a' }, { name: 'b' }], { capture: true, env }), S = make(), c = S.cells, all = Object.keys(c).map(Number), count = {};
   all.forEach(n => { count[c[n].t] = (count[c[n].t] || 0) + 1; });
   assert.deepEqual(count, { snake: 4, roam: 1, balloon: 5, croc: 6, sword: 7, sand: 3, bomb: 3, hole: 2, curse: 1, star: 4, boost: 4, safe: 4 });
-  all.forEach(n => { const o = c[n]; if (o.to) assert(!c[o.to] && (o.t === 'balloon' ? o.to > n : o.to < n)); if (o.t === 'boost') assert(!c[n + 3]); if (o.t === 'sword') assert(n < 55 || (n > 57 && n < 84)); });
-  const before = JSON.stringify(c); delete c[17]; c[98].to = 1; assert.equal(JSON.stringify(make().cells), before);
+  all.forEach(n => { const o = c[n]; if (o.to) assert(!c[o.to] && (o.t === 'balloon' ? o.to > n : o.to < n)); if (o.t === 'boost') assert(!c[n + 3]); });
+  const croc = all.filter(n => c[n].t === 'croc'), swords = all.filter(n => c[n].t === 'sword');
+  assert.deepEqual([swords.filter(n => n < croc[0]).length, swords.filter(n => n > croc[2] && n < croc[3]).length], [6, 1]);
+  const before = JSON.stringify(c); delete c[E.LAYOUTS[env].roam && Object.keys(E.LAYOUTS[env].roam)[0]]; c[Object.keys(E.LAYOUTS[env].snake)[0]].to = 1; assert.equal(JSON.stringify(make().cells), before);
   const T = make().cells, bad = all.filter(n => E.DANGER[T[n].t]);
   bad.forEach(n => { if (T[n].t !== 'croc') assert(E.clearOf(T, n), 'danger too close to ' + n); });
   for (let n = 1; n <= 94; n++) assert(bad.filter(b => b > n && b <= n + 6).length <= 3, 'from every cell at least half of the rolls are free of danger');
+}
+{ // an unknown board falls back to the classic one
+  assert.equal(E.create([{ name: 'a' }, { name: 'b' }], { env: '__proto__' }).opts.env, 'classic');
+}
+{ // every environment names and draws every cell
+  globalThis.self = globalThis; require('../js/icons.js'); require('../js/themes.js');
+  assert.deepEqual(Object.keys(THEMES), Object.keys(E.LAYOUTS));
+  for (const env in THEMES) for (const t in E.LAYOUTS[env]) { const c = THEMES[env].cells[t]; assert(c.length === 4 && c.every(Boolean) && (t === 'croc' || ICONS[c[0]]), env + ' ' + t); }
 }
 { // the curse: pick a rival, their token goes 20 back
   const S = game(3, { 40: { t: 'curse' } }), [a, b, c] = S.players.map(p => p.token); S.opts.capture = false;

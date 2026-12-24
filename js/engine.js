@@ -4,8 +4,8 @@
   'use strict';
 
   const GOAL = 100;
-  const CURSE = 40, CURSE_BACK = 20;   // the curse cell, and how far it sends a rival back
-  const ROAM_ROUNDS = 3;               // the moving snake moves after this many rounds
+  const CURSE_BACK = 20;   // how far the curse sends a rival back
+  const ROAM_ROUNDS = 3;   // the moving snake moves after this many rounds
   const SIXES = 3;   // this many 6s in a row send you back to the start
   const TRIES = 2;   // rolls you get per turn while your token is not out
 
@@ -17,21 +17,6 @@
   }
   const dist = (a, b) => Math.hypot(PATH[a].x - PATH[b].x, PATH[a].y - PATH[b].y);
 
-  const CELLS = {
-    snake:   { name: 'Snake', rule: 'Slide down to its tail, unless you have a sword.' },
-    roam:    { name: 'Moving Snake', rule: 'Slide down to its tail. It moves every ' + ROAM_ROUNDS + ' rounds.' },
-    balloon: { name: 'Balloon Ride', rule: 'Fly up the dotted line to its end.' },
-    croc:    { name: 'Crocodile', rule: 'Covers 3 cells. Bites and throws you far back, unless you have a sword.' },
-    sword:   { name: 'Sword', rule: 'Collect them. Each one beats a crocodile or a snake once.' },
-    curse:   { name: 'Curse', rule: 'Send a rival back ' + CURSE_BACK + ' cells.' },
-    sand:    { name: 'Quicksand', rule: 'Stuck until you roll an odd number.' },
-    hole:    { name: 'Black Hole', rule: 'Pulled back to a random cell behind you.' },
-    star:    { name: 'Lucky Star', rule: 'Roll again.' },
-    safe:    { name: 'Safe Zone', rule: 'Nobody can capture you here.' },
-    boost:   { name: 'Speed Boost', rule: 'Zoom 3 cells forward.' },
-    bomb:    { name: 'Bomb', rule: 'Boom! You miss your next turn.' }
-  };
-
   // Cryptographic random numbers, so nobody can predict or influence a roll.
   const box = new Uint32Array(1);
   const random = () => root.crypto.getRandomValues(box)[0] / 4294967296;
@@ -39,9 +24,10 @@
   const pick = (r, a) => a[Math.floor(r() * a.length)];
 
   /* ---------- board ---------- */
-  // The same board every game. Dangers are spread out: at least 2 other cells between any two of them, and 3 beside a crocodile.
+  // One fixed board per environment. All of them have the same number of each cell and are equally hard. Dangers are spread out: at least 2 other cells between any two of them, and 3 beside a crocodile.
   // Snakes, balloons and the moving snake: from: to. Crocodiles: the middle one of their three cells.
-  const LAYOUT = {
+  const LAYOUTS = {};
+  LAYOUTS.classic = {
     snake: { 33: 14, 44: 19, 68: 36, 98: 61 },
     roam: { 17: 3 },   // where the moving snake starts
     balloon: { 5: 26, 30: 49, 42: 64, 51: 72, 76: 88 },
@@ -50,13 +36,27 @@
     sand: [10, 65, 90],
     bomb: [29, 50, 74],
     hole: [62, 71],
-    curse: [CURSE],
+    curse: [40],
     star: [18, 48, 67, 96],
     boost: [9, 34, 63, 89],
     safe: [22, 43, 60, 80]
   };
-  function makeBoard() {
-    const cells = {};
+  LAYOUTS.amazon = {
+    snake: { 32: 15, 42: 21, 73: 54, 96: 76 },
+    roam: { 20: 4 },
+    balloon: { 11: 30, 24: 35, 48: 69, 60: 81, 71: 91 },
+    croc: [58, 88],
+    sword: [7, 16, 26, 34, 43, 55, 75],
+    sand: [10, 66, 78],
+    bomb: [23, 47, 83],
+    hole: [63, 93],
+    curse: [38],
+    star: [6, 41, 70, 94],
+    boost: [5, 46, 62, 92],
+    safe: [14, 44, 64, 84]
+  };
+  function makeBoard(env) {
+    const cells = {}, LAYOUT = LAYOUTS[env];
     for (const t in LAYOUT) {
       if (!Array.isArray(LAYOUT[t])) for (const n in LAYOUT[t]) cells[n] = { t: t, to: LAYOUT[t][n] };
       else LAYOUT[t].forEach(n => { if (t !== 'croc') cells[n] = { t: t }; else for (let k = n - 1; k <= n + 1; k++) cells[k] = { t: t, at: n }; });
@@ -106,8 +106,9 @@
   /* ---------- game ---------- */
   function create(players, opts, rng) {
     rng = rng || random;
+    const env = Object.keys(LAYOUTS).indexOf(opts.env) >= 0 ? opts.env : 'classic';
     const S = {
-      opts: { capture: !!opts.capture }, cells: makeBoard(),
+      opts: { capture: !!opts.capture, env: env }, cells: makeBoard(env),
       players: players.map(p => ({ name: p.name, look: p.look, skip: false, swords: 0, token: { pos: 0, stuck: false } })),
       cur: int(rng, 0, players.length - 1), turn: 0, phase: 'roll', die: 0, tries: 0, sixes: 0, again: false, ranks: [], rounds: 0
     };
@@ -179,7 +180,7 @@
       t.pos = 1; G.ev.push({ e: 'out', p: p });
       return finish(G);
     }
-    if (t.stuck) { t.stuck = false; G.ev.push({ e: 'free', p: p, text: me.name + ' is out of the quicksand!' }); }
+    if (t.stuck) { t.stuck = false; G.ev.push({ e: 'free', p: p, text: me.name + ' is free!' }); }
     const from = t.pos;
     t.pos = from + S.die;
     G.ev.push({ e: 'walk', p: p, from: from, to: t.pos });
@@ -206,7 +207,7 @@
         card('hole', 'Pulled back to ' + to + '!'); fly(to, 'warp');
       } else if (c.t === 'star') { S.again = true; card('star', 'Roll again!'); }
       else if (c.t === 'sand') { t.stuck = true; card('sand', 'Roll an odd number to get out.'); G.ev.push({ e: 'stick', p: p }); }
-      else if (c.t === 'sword') { me.swords++; G.ev.push({ e: 'arm', p: p, n: me.swords }); card('sword', me.swords > 1 ? 'That makes ' + me.swords + ' swords.' : 'Ready for a fight!'); }
+      else if (c.t === 'sword') { me.swords++; G.ev.push({ e: 'arm', p: p, n: me.swords }); card('sword', me.swords > 1 ? 'That makes ' + me.swords + '.' : 'Ready for a fight!'); }
       else if (c.t === 'croc') {
         const to = behind(G, t.pos, 25, 40); G.ev.push({ e: 'fight', p: p, foe: 'croc', win: false, to: to }); fly(to, 'throw');
       }
@@ -259,6 +260,6 @@
     if (S.phase === 'curse') return { a: 'curse', p: victims(S, p).sort((a, b) => b.from - a.from)[0].p };   // whoever is furthest ahead
     return { a: 'roll' };
   }
-  const API = { GOAL, TRIES, PATH, CELLS, create, act, bot, victims, clearOf, DANGER, isSafe, random };
+  const API = { GOAL, TRIES, PATH, LAYOUTS, makeBoard, create, act, bot, victims, clearOf, DANGER, isSafe, random };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Engine = API;
 })(typeof self !== 'undefined' ? self : globalThis);

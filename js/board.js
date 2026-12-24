@@ -1,11 +1,11 @@
 /* Snake Ludo – draws the board, snakes and tokens as one SVG. */
 (function () {
   'use strict';
-  const E = self.Engine, ICONS = self.ICONS, NS = 'http://www.w3.org/2000/svg';
+  const E = self.Engine, ICONS = self.ICONS, THEMES = self.THEMES, NS = 'http://www.w3.org/2000/svg';
   const LOOKS = [{ color: '#e5322d' }, { color: '#1668dc' }, { color: '#ffc400' }, { color: '#0c9a4b' }];
-  const SKINS = [['#2fb457', '#0d6b2c'], ['#23a9d6', '#0b5f86'], ['#ef4f4f', '#94181d'], ['#ff8a1f', '#a64700'], ['#a35be0', '#5b2391']];
   // Cells are 100 units on their short side and stretch to fill the screen the other way.
   let W = 100, H = 100;
+  let clips = 0;
   const at = n => ({ x: E.PATH[n].x * W + W / 2, y: E.PATH[n].y * H + H / 2 });
 
   function el(tag, attrs, parent) {
@@ -17,24 +17,25 @@
   // The same crocodile as in the fight scene, mouth open, drawn 150 wide by 104 high.
   function croc(g) {
     const teeth = (xs, y, h) => xs.map(x => 'M' + x + ' ' + y + 'l7 ' + h + 'l7 ' + -h + 'z').join('');
-    const jaw = (parent, ds, fill) => { el('path', { d: ds[0], fill: '#fff', class: 'croc-line' }, parent); el('path', { d: ds[1], fill: fill, class: 'croc-line' }, parent); };
-    jaw(g, [teeth([14, 34, 54, 74], 80, -14), 'M150 70L120 74L12 79Q0 81 2 89Q6 99 30 101L120 103L150 104Z'], '#4b9c37');
+    const jaw = (parent, ds, part) => { el('path', { d: ds[0], fill: '#fff', class: 'croc-line' }, parent); el('path', { d: ds[1], class: 'croc-line ' + part }, parent); };
+    jaw(g, [teeth([14, 34, 54, 74], 80, -14), 'M150 70L120 74L12 79Q0 81 2 89Q6 99 30 101L120 103L150 104Z'], 'croc-low');
     const up = el('g', { transform: 'rotate(17 148 74)' }, g);
-    jaw(up, [teeth([10, 30, 50, 70], 71, 14), 'M150 74V30Q132 20 118 28Q110 12 94 16Q80 21 78 36L20 50Q0 54 2 65Q4 73 18 74Z'], '#5fb546');
+    jaw(up, [teeth([10, 30, 50, 70], 71, 14), 'M150 74V30Q132 20 118 28Q110 12 94 16Q80 21 78 36L20 50Q0 54 2 65Q4 73 18 74Z'], 'croc-top');
     el('circle', { cx: 97, cy: 32, r: 12, fill: '#fff', class: 'croc-line' }, up); el('circle', { cx: 92, cy: 33, r: 5.5, fill: '#14221d' }, up);
   }
   // The whole crocodile, head on the left, lying across three cells. 300 wide by 88 high.
   function longCroc(g) {
-    const part = (d, fill) => el('path', { d: d, fill: fill, class: 'croc-line' }, g);
-    [128, 196].forEach(x => part('M' + x + ' 62l-6 20q12 8 24 0l2 -20z', '#4b9c37'));
-    part('M84 36L100 24L112 34L126 18L140 31L154 16L168 30L182 17L194 31L207 21L218 35L230 28L240 41Q270 50 297 34Q284 66 236 68Q160 80 86 72Z', '#5fb546');
-    part('M88 58Q160 70 236 62L236 68Q160 82 86 74Z', '#4b9c37');
+    const part = (d, cls) => el('path', { d: d, class: 'croc-line ' + cls }, g);
+    [128, 196].forEach(x => part('M' + x + ' 62l-6 20q12 8 24 0l2 -20z', 'croc-low'));
+    part('M84 36L100 24L112 34L126 18L140 31L154 16L168 30L182 17L194 31L207 21L218 35L230 28L240 41Q270 50 297 34Q284 66 236 68Q160 80 86 72Z', 'croc-top');
+    part('M88 58Q160 70 236 62L236 68Q160 82 86 74Z', 'croc-low');
     croc(el('g', { transform: 'translate(2 8) scale(.68)' }, g));
   }
-  function icon(name, size) {
-    if (name === 'croc') { const c = el('svg', { viewBox: '-4 -14 158 122', width: size, height: size, 'aria-hidden': 'true', class: 'icon' }); croc(c); return c; }
-    const s = el('svg', { viewBox: '0 0 512 512', width: size, height: size, 'aria-hidden': 'true', class: 'icon i-' + name });
-    el('path', { d: ICONS[name] }, s);
+  // The picture for a type of cell, as that environment shows it.
+  function icon(type, size, env) {
+    if (type === 'croc') { const c = el('svg', { viewBox: '-4 -14 158 122', width: size, height: size, 'aria-hidden': 'true', class: 'icon' }); croc(c); return c; }
+    const s = el('svg', { viewBox: '0 0 512 512', width: size, height: size, 'aria-hidden': 'true', class: 'icon i-' + type });
+    el('path', { d: ICONS[THEMES[env].cells[type][0]] }, s);
     return s;
   }
 
@@ -64,34 +65,38 @@
       this.svg.setAttribute('viewBox', '0 0 ' + W * 10 + ' ' + H * 10);
       if (this.last) this.place(this.last[0], this.last[1]);
     }
-    draw(cells) {
+    draw(cells, env) {
+      const T = this.theme = THEMES[env];
       // The moving snake has layers of its own, so the rest stays put when it moves.
-      const key = JSON.stringify(cells, (k, v) => (v && v.t === 'roam' ? undefined : v));
+      const key = JSON.stringify(cells, (k, v) => (v && v.t === 'roam' ? undefined : v)) + env;
       if (key === this.key) return this.roam(cells);
-      this.key = key; this.lair = ''; this.toks = {}; this.svg.textContent = '';
-      const g = el('g', {}, this.svg);
+      this.key = key; this.lair = ''; this.toks = {}; this.svg.textContent = ''; this.svg.dataset.env = env; this.nums = {}; this.lines = [];
+      const ground = el('g', {}, this.svg), g = el('g', {}, this.svg);
+      if (T.river) this.river(ground, T.river);
       const tall = H >= 124, wide = W >= 124, size = tall || wide ? 72 : 57;
       for (let n = 1; n <= E.GOAL; n++) {
         const c = E.PATH[n], x = c.x * W, y = c.y * H, cx = x + W / 2, cy = y + H / 2, o = cells[n];
-        el('rect', { x: x, y: y, width: W, height: H, class: 'cell c' + (c.x + c.y * 2) % 5 }, g);
+        ground.insertBefore(el('rect', { x: x, y: y, width: W, height: H, class: 'cell c' + (c.x + c.y * 2) % 5 }), ground.querySelector('.river'));
         if (n === E.GOAL) {
           el('rect', { x: x + 5, y: y + 5, width: W - 10, height: H - 10, rx: 14, class: 'tile goal' }, g);
-          el('text', { x: cx, y: cy - 2, class: 'num' }, g).textContent = 100;
-          el('text', { x: cx, y: cy + 28, class: 'word' }, g).textContent = 'HOME';
+          const lines = wide ? [T.home] : T.home.split(' '), up = 10 * (lines.length - 1) - (tall ? 6 : 0) * (lines.length - 1);
+          el('text', { x: cx, y: cy - 2 - up, class: 'num' }, g).textContent = 100;
+          lines.forEach((w, i) => { el('text', { x: cx, y: cy + 28 - up * 1.2 + i * 21, class: 'word' + (T.home.length > 5 ? ' long' : '') }, g).textContent = w; });
         } else if (o && o.t !== 'snake' && o.t !== 'roam' && o.t !== 'croc') {
           el('rect', { x: x + 5, y: y + 5, width: W - 10, height: H - 10, rx: 14, class: 'tile' }, g);
           const ix = cx + (wide ? 14 : 0), iy = cy + (tall ? 14 : wide ? 2 : 9);
-          el('path', { d: ICONS[o.t], class: 'i-' + o.t, transform: 'translate(' + (ix - size / 2) + ' ' + (iy - size / 2) + ') scale(' + size / 512 + ')' }, g);
+          el('path', { d: ICONS[T.cells[o.t][0]], class: 'i-' + o.t, transform: 'translate(' + (ix - size / 2) + ' ' + (iy - size / 2) + ') scale(' + size / 512 + ')' }, g);
           el('text', { x: x + 13, y: y + 33, class: 'num small' }, g).textContent = n;
         } else if (!o || o.t !== 'croc') {
-          el('text', o && o.t === 'snake' ? { x: x + 8, y: y + 28, class: 'num small' } : { x: cx, y: cy + (n === 1 ? 4 : 15), class: 'num' }, g).textContent = n;
+          const t = this.nums[n] = el('text', o && o.t === 'snake' ? { x: x + 8, y: y + 28, class: 'num small' } : { x: cx, y: cy + (n === 1 ? 4 : 15), class: 'num' }, g);
+          t.textContent = n;
           if (n === 1) el('text', { x: cx, y: cy + 32, class: 'word' }, g).textContent = 'START';
         }
       }
       const nums = Object.keys(cells).map(Number);
       nums.filter(n => cells[n].t === 'croc' && cells[n].at === n).forEach(n => {
         const a = E.PATH[n - 1].x, x = Math.min(a, E.PATH[n + 1].x) * W, y = E.PATH[n].y * H, k = Math.min((3 * W - 24) / 300, (H - 24) / 88), sx = Math.min((3 * W - 24) / 300, k * 1.35);
-        el('rect', { x: x + 5, y: y + 5, width: 3 * W - 10, height: H - 10, rx: 14, class: 'tile' }, g);
+        el('rect', { x: x + 5, y: y + 5, width: 3 * W - 10, height: H - 10, rx: 14, class: 'tile water' }, g);
         // It faces whoever is coming.
         longCroc(el('g', { transform: 'translate(' + (x + 1.5 * W) + ' ' + (y + H - 8 - 88 * k) + ') scale(' + (a * W === x ? sx : -sx) + ' ' + k + ') translate(-150 0)' }, g));
         [n - 1, n, n + 1].forEach(m => { el('text', { x: E.PATH[m].x * W + 13, y: y + 33, class: 'num small halo' }, g).textContent = m; });
@@ -99,10 +104,15 @@
       this.den = el('g', {}, this.svg);
       const over = el('g', { class: 'over' }, this.svg);
       nums.filter(n => cells[n].t === 'balloon').forEach(n => {
-        this.rope(over, n, cells[n].to);
+        this[T.vines ? 'vine' : 'rope'](over, n, cells[n].to);
         el('text', { x: E.PATH[n].x * W + 13, y: E.PATH[n].y * H + 33, class: 'num small halo' }, over).textContent = n;   // stays on top of the line
       });
-      nums.filter(n => cells[n].t === 'snake').forEach((n, i) => this.snake(over, n, cells[n].to, SKINS[i % SKINS.length]));
+      nums.filter(n => cells[n].t === 'snake').forEach((n, i) => this.snake(over, n, cells[n].to, T.skins[i % T.skins.length]));
+      // Numbers that a vine or an anaconda would hide move to the corner of their cell.
+      if (T.vines) for (const k in this.nums) {
+        const c = at(k); if (+k === 1 || (cells[k] && cells[k].t === 'snake') || !this.lines.some(p => Math.hypot(p[0] - c.x, p[1] - c.y) < 38)) continue;
+        const t = over.appendChild(this.nums[k]); t.setAttribute('x', E.PATH[k].x * W + 8); t.setAttribute('y', E.PATH[k].y * H + 28); t.setAttribute('class', 'num small halo');
+      }
       this.roamer = el('g', { class: 'over' }, this.svg);
       this.layer = el('g', {}, this.svg);
       this.roam(cells);
@@ -111,13 +121,38 @@
       const n = Object.keys(cells).map(Number).find(k => cells[k].t === 'roam'), lair = n ? n + '>' + cells[n].to : '';
       if (lair === this.lair) return;
       this.lair = lair; this.den.textContent = this.roamer.textContent = ''; this.roamer.classList.remove('gone');
+      for (const k in this.nums) this.nums[k].removeAttribute('display');
       if (!n) return;
       const c = E.PATH[n];
-      el('rect', { x: c.x * W, y: c.y * H, width: W, height: H, class: 'cell c' + (c.x + c.y * 2) % 5 }, this.den);
+      if (this.nums[n]) this.nums[n].setAttribute('display', 'none');
       el('text', { x: c.x * W + 8, y: c.y * H + 28, class: 'num small' }, this.den).textContent = n;
-      this.snake(this.roamer, n, cells[n].to, ['#33254f', '#ff4f9a']);
+      this.snake(this.roamer, n, cells[n].to, this.theme.roamer);
     }
     vanish() { this.roamer.classList.add('gone'); }
+    // A smooth line through the points, widening towards the mouth at the bottom.
+    river(g, pts) {
+      const P = pts.map(p => [p[0] * W, p[1] * H]), r = el('g', { class: 'river' }, g);
+      let d = 'M' + P[0].join(' ');
+      for (let i = 0; i < P.length - 1; i++) {
+        const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], e = P[Math.min(P.length - 1, i + 2)];
+        d += 'C' + [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6, c[0], c[1]].map(v => v.toFixed(1)).join(' ');
+      }
+      ['bank', 'stream', 'ripple'].forEach(k => el('path', { d: d, class: k }, r));
+    }
+    // A leafy vine to climb, instead of the balloon's dotted line.
+    vine(g, a, b) {
+      const p = at(a), q = at(b), L = Math.hypot(q.x - p.x, q.y - p.y), ux = (q.x - p.x) / L, uy = (q.y - p.y) / L, end = L - 40;
+      const pt = s => { const w = Math.sin((s - 40) / 26) * 8 * Math.min(1, (end - s) / 30); return [p.x + ux * s - uy * w, p.y + uy * s + ux * w]; };
+      let d = ''; for (let s = 40; s <= end; s += 5) d += (d ? 'L' : 'M') + pt(s).map(v => v.toFixed(1)).join(' ');
+      el('path', { d: d, class: 'vine under' }, g);
+      const turn = Math.atan2(uy, ux) * 180 / Math.PI;
+      for (let s = 40; s <= end; s += 10) this.lines.push(pt(s));
+      for (let s = 58, k = 1; s < end - 16; s += 30, k = -k) {
+        const c = pt(s); el('path', { d: 'M0 0Q9 -13 25 -7Q17 7 0 0Z', class: 'leaf', transform: 'translate(' + c[0].toFixed(1) + ' ' + c[1].toFixed(1) + ') rotate(' + turn.toFixed(1) + ') scale(1 ' + k + ') rotate(-32)' }, g);
+      }
+      el('path', { d: d, class: 'vine' }, g);
+      el('path', { d: 'M-15 13L0 -15L15 13Z', class: 'tip', transform: 'translate(' + (p.x + ux * end) + ' ' + (p.y + uy * end) + ') rotate(' + (turn + 90) + ')' }, g);
+    }
     rope(g, a, b) {
       const p = at(a), q = at(b), L = Math.hypot(q.x - p.x, q.y - p.y), f = 46 / L, e = 44 / L;
       const d = 'M' + (p.x + (q.x - p.x) * f) + ' ' + (p.y + (q.y - p.y) * f) + 'L' + (q.x - (q.x - p.x) * e) + ' ' + (q.y - (q.y - p.y) * e);
@@ -137,8 +172,15 @@
         return (p[0] - ty / l * w * k).toFixed(1) + ' ' + (p[1] + tx / l * w * k).toFixed(1);
       });
       const s = el('g', {}, g);
-      el('path', { d: 'M' + side(1).concat(side(-1).reverse()).join('L') + 'Z', class: 'sk', fill: skin[0], stroke: skin[1] }, s);
-      el('path', { d: 'M' + pts.slice(3, N - 6).map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L'), class: 'spots' }, s);
+      if (g !== this.roamer) this.lines.push(...pts);
+      const outline = 'M' + side(1).concat(side(-1).reverse()).join('L') + 'Z', spine = (i, j) => 'M' + pts.slice(i, j).map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L');
+      el('path', { d: outline, class: 'sk', fill: skin[0], stroke: skin[1] }, s);
+      if (skin[2] === 'coral') {   // rings of black and yellow, cut to the shape of the body
+        const id = 'body' + ++clips; el('path', { d: outline }, el('clipPath', { id: id }, s));
+        const rings = el('g', { 'clip-path': 'url(#' + id + ')', fill: 'none', 'stroke-width': 40 }, s);
+        el('path', { d: spine(0, N + 1), stroke: '#ffd23f', 'stroke-dasharray': '20 26' }, rings); el('path', { d: spine(0, N + 1), stroke: '#14221d', 'stroke-dasharray': '10 36', 'stroke-dashoffset': -5 }, rings);
+        el('path', { d: outline, class: 'sk', fill: 'none', stroke: skin[1] }, s);
+      } else el('path', { d: spine(3, N - 6), class: 'spots', style: skin[2] === 'blotch' ? 'stroke:' + skin[1] + ';stroke-width:14;stroke-dasharray:1 31' : '' }, s);
       const h = el('g', { transform: 'translate(' + a.x + ' ' + a.y + ') rotate(' + Math.atan2(a.y - pts[3][1], a.x - pts[3][0]) * 180 / Math.PI + ')' }, s);
       el('path', { d: 'M28 0h14l8 -7M42 0l8 7', class: 'tongue' }, h);
       el('path', { d: 'M-24 -13C-12 -31 18 -29 29 -11C34 -4 34 4 29 11C18 29 -12 31 -24 13Z', class: 'sk', fill: skin[0], stroke: skin[1] }, h);
@@ -147,7 +189,7 @@
     // Put every token where the state says. can: the players whose tokens may be tapped.
     place(S, can) {
       this.last = [S, can];
-      this.draw(S.cells);
+      this.draw(S.cells, S.opts.env);
       const stacks = {}, live = {}, out = (t, p) => t.pos > 0 && (t.pos < E.GOAL || p === this.arriving);
       S.players.forEach((pl, p) => { if (out(pl.token, p)) (stacks[pl.token.pos] = stacks[pl.token.pos] || []).push(p); });
       S.players.forEach((pl, p) => {
@@ -172,6 +214,7 @@
       el('ellipse', { cy: 7, rx: 35, ry: 35, class: 'shade' }, b);
       el('circle', { r: 35, class: 'rim' }, b);
       el('circle', { r: 28, fill: LOOKS[pl.look].color }, b);
+      el('path', { d: 'M-38 0H38M0 -38V38M-27 -27L27 27M27 -27L-27 27M0 -17L12 -12L17 0L12 12L0 17L-12 12L-17 0L-12 -12ZM0 -31L22 -22L31 0L22 22L0 31L-22 22L-31 0L-22 -22Z', class: 'webbed' }, b);
       el('text', { y: 13, class: 'ini' + (pl.look === 2 ? ' dark' : '') }, b).textContent = Array.from(pl.name)[0].toUpperCase();
       el('path', { d: 'M-36 9Q-18 -5 0 9T36 9A37 37 0 0 1 -36 9Z', class: 'mud' }, b);
       return g;

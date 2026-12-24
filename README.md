@@ -4,7 +4,14 @@
 
 An online board game for 2 to 4 players. One player creates a room and shares the 5-character code; everyone else joins with it. No accounts and no server to run.
 
-Everyone has one token. Roll a 6 to bring it out (you get 2 tries per turn until then), then race from 1 to 100. You need the exact number to land on 100. A 6 gives another roll, and a snake does nothing if a 6 took you there, but three 6s in a row send you back to the start. Snakes, crocodiles, quicksand, bombs and black holes slow you down; balloons, lucky stars and speed boosts help, and every sword you collect saves you once from a crocodile or a snake (but not from the moving snake). Cell 40 curses a rival 20 cells back, and one extra snake moves to a random place every 3 rounds. First to reach 100 wins, and the others play on for 2nd and 3rd place. The board is the same every game; to change it, edit `LAYOUT` in `js/engine.js`.
+Everyone has one token. Roll a 6 to bring it out (you get 2 tries per turn until then), then race from 1 to 100. You need the exact number to land on 100. A 6 gives another roll, and a snake does nothing if a 6 took you there, but three 6s in a row send you back to the start. Snakes, crocodiles, quicksand, bombs and black holes slow you down; balloons, lucky stars and speed boosts help, and every sword you collect saves you once from a crocodile or a snake (but not from the moving snake). Cell 40 curses a rival 20 cells back, and one extra snake moves to a random place every 3 rounds. First to reach 100 wins, and the others play on for 2nd and 3rd place. 
+
+There are two boards, equally hard and the same every game:
+
+- **Classic**: snakes, crocodiles, balloons and bombs.
+- **Amazon Forest**: a river, anacondas, black caimans, jungle vines, spider webs, whirlpools, poison frogs and a coral snake that moves around. Machetes take the place of swords.
+
+To change a board, edit `LAYOUTS` in `js/engine.js`; its names and pictures are in `js/themes.js` and its colours in `css/style.css`.
 
 ## Put it online with GitHub Pages
 
@@ -14,7 +21,7 @@ Open **Settings → Pages**. Under **Branch** pick `main` and `/ (root)`, then *
 
 - **Create a room**, then send friends the code or the invite link.
 - Short on people? The host can add computer players, or more players sharing the same device.
-- Choose whether players can capture each other.
+- Choose the board on the start page or in the room (the host decides), and whether players can capture each other.
 - The start page explains the rules and every cell in Bangla.
 - Tap the corners icon for **full screen**. On Android, the menu then offers **Rotate screen**. On iPhone, use **Share → Add to Home Screen** and open the game from there.
 - The host's browser runs the game, so **the host must keep the page open**.
@@ -26,7 +33,8 @@ Plain HTML, CSS and JavaScript with no build step.
 
 | File | What it does |
 | --- | --- |
-| `js/engine.js` | Rules, board generator and computer player |
+| `js/engine.js` | Rules, the boards and the computer player |
+| `js/themes.js` | What each environment calls its cells and how it draws them |
 | `js/room.js` | Rooms, joining, reconnecting |
 | `js/board.js` | Draws the board, snakes and tokens |
 | `js/scene.js` | The sword fight animations |
@@ -43,7 +51,7 @@ After changing the rules in `js/engine.js`, run the checks:
 node tests/engine.test.js && node tests/simulate.js
 ```
 
-When you change a script or the stylesheet, raise the `?v=11` number in `index.html` so players' browsers load the new version.
+When you change a script or the stylesheet, raise the `?v=12` number in `index.html` so players' browsers load the new version.
 
 ## Credits
 

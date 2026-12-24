@@ -16,21 +16,30 @@
   const show = s => { ['home', 'lobby', 'game'].forEach(x => { $(x).hidden = x !== s; }); };
   const mine = p => !!lobby && lobby.mine.indexOf(p) >= 0;
 
-  // What each cell does, in Bangla: shown on the start page, in the help and in the pop-ups.
-  const BN = {
-    snake: ['সাপ', 'সাপের মুখে পড়লে লেজের ঘরে নেমে যাবে। তলোয়ার থাকলে বেঁচে যাবে।'],
-    roam: ['চলন্ত সাপ', 'এর মুখে পড়লেও লেজের ঘরে নেমে যাবে। এই সাপ প্রতি ৩ রাউন্ড পর পর নতুন জায়গায় চলে যায়। এর বিরুদ্ধে তলোয়ার কাজ করে না।'],
-    balloon: ['বেলুন', 'বেলুনে চড়ে তীর চিহ্নের ঘরে উঠে যাবে।'],
-    croc: ['কুমির', 'কুমির পাশাপাশি ৩টি ঘর জুড়ে থাকে। যেকোনোটিতে পড়লে কামড় দিয়ে অনেক পেছনে পাঠিয়ে দেবে। তলোয়ার থাকলে বেঁচে যাবে।'],
-    sword: ['তলোয়ার', 'একটি তলোয়ার পাবে। যত খুশি তলোয়ার জমাতে পারবে। প্রতিটি তলোয়ার একবার কুমির বা সাপের হাত থেকে বাঁচাবে, তবে চলন্ত সাপের হাত থেকে নয়।'],
-    curse: ['অভিশাপ', '৪০ নম্বর ঘরে পড়লে অন্য একজন খেলোয়াড়কে বেছে নেবে। তার গুটি ২০ ঘর পিছিয়ে যাবে।'],
-    sand: ['চোরাবালি', 'চোরাবালিতে আটকে যাবে। বিজোড় সংখ্যা (১, ৩ বা ৫) উঠলে তবেই ছাড়া পাবে।'],
-    hole: ['ব্ল্যাক হোল', 'পেছনের যেকোনো একটি ঘরে টেনে নিয়ে যাবে।'],
-    star: ['লাকি স্টার', 'আরও একবার ডাইস চালার সুযোগ পাবে।'],
-    boost: ['স্পিড বুস্ট', 'এক লাফে আরও ৩ ঘর এগিয়ে যাবে।'],
-    bomb: ['বোমা', 'বোমা ফাটবে! পরের দান খেলতে পারবে না।'],
-    safe: ['নিরাপদ ঘর', 'এখানে কেউ তোমার গুটি কাটতে পারবে না। গুটি কাটা চালু থাকলে এই ঘর থাকে।']
-  };
+  /* ---------- environments ---------- */
+  const THEMES = self.THEMES, ENVS = Object.keys(THEMES);
+  let env = 'classic', chosen = R.store.get(localStorage, 'sl-env');   // what is on screen, and what the start page is set to
+  if (ENVS.indexOf(chosen) < 0) chosen = 'classic';
+  const cell = t => THEMES[env].cells[t], pic = (t, size) => icon(t, size, env), nameOf = t => cell(t)[1].toLowerCase();
+  // What a cell does, in Bangla: shown on the start page, in the help and in the pop-ups.
+  const explain = t => cell(t)[3].replace('{curse}', E.LAYOUTS[env].curse[0].toLocaleString('bn-BD'));
+  function wear(e) {
+    if (ENVS.indexOf(e) < 0 || (e === env && document.documentElement.dataset.env)) return;
+    env = e; document.documentElement.dataset.env = e;
+    document.querySelectorAll('.cellList').forEach(l => { l.textContent = ''; for (const t in THEMES[e].cells) l.append(h('div', {}, pic(t, 36), h('dt', {}, cell(t)[2]), h('dd', {}, explain(t)))); });
+  }
+  // The two boards side by side, drawn small.
+  function envPicker(box, name, choose) {
+    ENVS.forEach(e => {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'thumb'); svg.setAttribute('aria-hidden', 'true');
+      new Board(svg).draw(E.makeBoard(e), e);
+      box.append(h('label', {}, h('input', { type: 'radio', name: name, value: e, onchange: () => choose(e) }), h('span', {}, svg, THEMES[e].name, h('small', {}, THEMES[e].about))));
+    });
+  }
+  const tick = (name, v) => document.querySelectorAll('[name=' + name + ']').forEach(r => { r.checked = r.value === String(v); });
+  envPicker($('homeEnvs'), 'homeEnv', e => { chosen = e; R.store.set(localStorage, 'sl-env', e); wear(e); });
+  envPicker($('optEnv'), 'env', e => room.setOpts({ env: e }));
+  tick('homeEnv', chosen); wear(chosen);
 
   /* ---------- sound ---------- */
   let audio = null, soundOn = R.store.get(localStorage, 'sl-sound') !== false;
@@ -81,7 +90,7 @@
     if (lobby) drawLobby();
     if (final && !playing) settle();
   }
-  function create() { const n = myName(); if (n) enter(ui => new R.Host(ui, n)); }
+  function create() { const n = myName(); if (n) enter(ui => { const host = new R.Host(ui, n); host.setOpts({ env: chosen }); return host; }); }
   function join() {
     const n = myName(); if (!n) return;
     const c = R.cleanCode($('code').value);
@@ -96,7 +105,7 @@
     if (room) room.leave();
     room = null; reset(); $('net').hidden = true;
     document.body.classList.remove('host', 'invited'); history.replaceState(null, '', location.pathname + location.search);
-    show('home'); note(why);
+    show('home'); wear(chosen); note(why);
   }
   $('lobbyLeave').onclick = () => leave();
   $('gameLeave').onclick = () => { $('menu').close(); if (confirm(room && room.isHost && lobby.seats.some(s => s.kind === 'remote') ? 'You are hosting. Leaving ends the game for everyone. Leave?' : 'Leave this game?')) leave(); };
@@ -125,12 +134,13 @@
     $('lobbyCode').textContent = $('gameCode').textContent = lobby.code;
     if (location.hash !== '#' + lobby.code && !(room && room.isHost)) history.replaceState(null, '', '#' + lobby.code);
     if (lobby.started) return;
+    wear(lobby.opts.env); tick('env', lobby.opts.env);
     show('lobby'); drawNet();
     const host = room && room.isHost, ul = $('seats'); ul.textContent = '';
     lobby.seats.forEach((s, i) => ul.append(h('li', {}, face(s), s.name, h('span', { className: 'kind' }, mine(i) && s.kind !== 'local' ? 'You' : KIND[s.kind]),
       host && i > 0 && h('button', { type: 'button', 'aria-label': 'Remove ' + s.name, onclick: () => room.remove(i) }, '×'))));
-    document.querySelectorAll('[name=capture]').forEach(r => { r.checked = !!+r.value === !!lobby.opts.capture; });
-    $('optCapture').disabled = !host;
+    tick('capture', lobby.opts.capture ? 1 : 0);
+    $('optCapture').disabled = $('optEnv').disabled = !host;
     const n = lobby.seats.length;
     $('start').disabled = n < 2; $('addBot').disabled = $('addLocal').disabled = n >= R.MAX;
     $('startNote').textContent = host ? (n < 2 ? 'Invite a friend or add a computer player.' : '') : 'Waiting for ' + lobby.seats[0].name + ' to start the game…';
@@ -160,7 +170,7 @@
     } else if (m.t === 'state') {
       sent = false; limit = m.limit;
       if (!m.ev || !V) {
-        run++; queue = []; playing = false; V = final = m.state; $('label').hidden = true;
+        run++; queue = []; playing = false; V = final = m.state; wear(V.opts.env); $('label').hidden = true;
         if (m.state.phase !== 'over' && $('over').open) $('over').close();
         show('game'); awake();
         settle();
@@ -209,11 +219,11 @@
         drawPlayers(); break;
       case 'out': T.pos = 1; board.speed(300); board.place(V); SFX.good(); drawPlayers(); tell(P.name + ' is on the board!'); await wait(550); break;
       case 'fly': { const ms = calmMotion ? 60 : FLY[e.how]; board.speed(ms); T.pos = e.to; board.place(V); drawPlayers(); await wait(ms + 120); break; }
-      case 'card': SFX[GOOD[e.type] ? 'good' : 'bad'](); tell(P.name + ': ' + E.CELLS[e.type].name, e.text); await label(BN[e.type][0], e.type, BN[e.type][1], 2100); break;
+      case 'card': SFX[GOOD[e.type] ? 'good' : 'bad'](); tell(P.name + ': ' + cell(e.type)[1], e.text); await label(cell(e.type)[2], e.type, explain(e.type), 2100); break;
       case 'capture': SFX.bad(); T.pos = 0; T.stuck = false; board.place(V); drawPlayers(); tell(e.text, 'Back to the start.'); await wait(1400); break;
       case 'dodge':
-        SFX.good(); tell(P.name + ' is safe from the snake!', 'A 6 gives another roll, so it doesn’t count.');
-        await label(BN[e.type][0], e.type, '৬ উঠেছে, তাই সাপ কিছু করবে না! আরও একবার ডাইস চালো।', 2100); break;
+        SFX.good(); tell(P.name + ' is safe from the ' + nameOf(e.type) + '!', 'A 6 gives another roll, so it doesn’t count.');
+        await label(cell(e.type)[2], e.type, '৬ উঠেছে, তাই ' + cell(e.type)[2] + ' কিছু করবে না! আরও একবার ডাইস চালো।', 2100); break;
       case 'sixes': {
         SFX.bad(); tell(P.name + ' rolled three 6s in a row!', 'Back to the start.');
         await label('পরপর তিনটি ৬!', h('div', { className: 'three' }, dieFace(6, P), dieFace(6, P), dieFace(6, P)), P.name + ' একেবারে শুরুতে ফিরে গেল!', 2700, 'sixes'); if (me !== run) return;
@@ -223,21 +233,21 @@
       case 'stick': T.stuck = true; board.place(V); break;
       case 'arm': P.swords = e.n; drawPlayers(); break;
       case 'fight': {
-        const snake = e.foe === 'snake';
-        tell(P.name + (e.win ? ' beats the ' + (snake ? 'snake!' : 'crocodile!') : ' is bitten!'), e.win ? (e.left ? 'Swords left: ' + e.left : 'That was the last sword.') : 'Thrown back to ' + e.to + '.');
+        const look = THEMES[env];
+        tell(P.name + (e.win ? ' beats the ' + nameOf(e.foe) + '!' : ' is bitten!'), e.win ? (e.left ? look.blades + ' left: ' + e.left : 'That was the last one.') : 'Thrown back to ' + e.to + '.');
         SFX[e.win ? 'slash' : 'bite']();
         if (e.win) { P.swords = e.left; drawPlayers(); }
-        await label(BN[e.foe][0], self.FightScene(e.foe, e.win, LOOKS[P.look].color, Array.from(P.name)[0].toUpperCase(), P.look === 2), e.win ? 'তলোয়ার দিয়ে ' + (snake ? 'সাপকে' : 'কুমিরকে') + ' হারিয়ে বেঁচে গেলে!' : 'কুমির কামড় দিয়ে অনেক পেছনে ছুড়ে ফেলল!', e.win ? 3000 : 2600, 'scene');
+        await label(cell(e.foe)[2], self.FightScene(e.foe, e.win, LOOKS[P.look].color, Array.from(P.name)[0].toUpperCase(), P.look === 2, look.fight), e.win ? look.won[e.foe] : look.bitten, e.win ? 3000 : 2600, 'scene');
         break;
       }
       case 'curse': {
         const n = (e.from - e.to).toLocaleString('bn-BD');
         SFX.curse(); tell(V.players[e.by].name + ' curses ' + P.name + '!', 'Back from ' + e.from + ' to ' + e.to + '.');
-        await label(BN.curse[0], 'curse', P.name + ' ' + n + ' ঘর পিছিয়ে গেল!', 2100); if (me !== run) return;
+        await label(cell('curse')[2], 'curse', P.name + ' ' + n + ' ঘর পিছিয়ে গেল!', 2100); if (me !== run) return;
         const ms = calmMotion ? 60 : 900; board.speed(ms); T.pos = e.to; T.stuck = false; board.place(V); drawPlayers(); await wait(ms + 120); break;
       }
       case 'roam':
-        tell('The moving snake is on the move!', 'Now on ' + e.head + ', down to ' + e.to + '.'); SFX.hiss(); board.vanish(); await wait(500); if (me !== run) return;
+        tell('The ' + nameOf('roam') + ' is on the move!', 'Now on ' + e.head + ', down to ' + e.to + '.'); SFX.hiss(); board.vanish(); await wait(500); if (me !== run) return;
         delete V.cells[e.from]; V.cells[e.head] = { t: 'roam', to: e.to }; board.place(V); await wait(1200); break;
       case 'free': T.stuck = false; board.place(V); tell(e.text); await wait(600); break;
       case 'turn': V.cur = e.p; drawPlayers(); if (mine(e.p)) SFX.turn(); break;
@@ -246,9 +256,9 @@
         await label(PLACE[e.place] + ' place!', face(P, 'big'), P.name, 2200); board.arriving = -1; board.place(V); break;
     }
   }
-  async function label(title, pic, text, ms, cls) {
+  async function label(title, art, text, ms, cls) {
     const l = $('label'), me = run; l.hidden = true; l.getBoundingClientRect(); l.textContent = ''; l.className = cls || '';
-    l.append(typeof pic === 'string' ? icon(pic, 52) : pic, h('div', {}, h('strong', { lang: 'bn' }, title), h('span', { lang: 'bn' }, text)));
+    l.append(typeof art === 'string' ? pic(art, 52) : art, h('div', {}, h('strong', { lang: 'bn' }, title), h('span', { lang: 'bn' }, text)));
     l.hidden = false; await wait(ms); if (me === run) l.hidden = true;
   }
 
@@ -263,8 +273,8 @@
       const s = lobby && lobby.seats[i], off = !!s && !s.online, pips = h('span', { className: 'pips' });
       const rank = (V.ranks || []).indexOf(i);
       if (rank >= 0) pips.append(h('strong', {}, PLACE[rank + 1])); else if (off) pips.append('away'); else pips.append(h('i', { className: p.token.pos ? 'out' : '' }), String(p.token.pos || (p.swords ? '' : 'Start')));
-      if (p.swords && rank < 0) pips.append(h('span', { className: 'swords' }, icon('sword', 12), String(p.swords)));
-      ul.append(h('li', { className: (i === V.cur ? 'now' : '') + (off ? ' off' : ''), style: '--c:' + color(i), 'aria-label': p.name + ', ' + (p.token.pos ? 'on ' + p.token.pos : 'at the start') + (p.swords ? ', ' + p.swords + (p.swords > 1 ? ' swords' : ' sword') : '') + (rank >= 0 ? ', finished ' + PLACE[rank + 1] : '') + (off ? ', away' : '') },
+      if (p.swords && rank < 0) pips.append(h('span', { className: 'swords' }, pic('sword', 12), String(p.swords)));
+      ul.append(h('li', { className: (i === V.cur ? 'now' : '') + (off ? ' off' : ''), style: '--c:' + color(i), 'aria-label': p.name + ', ' + (p.token.pos ? 'on ' + p.token.pos : 'at the start') + (p.swords ? ', ' + THEMES[env].blades.toLowerCase() + ': ' + p.swords : '') + (rank >= 0 ? ', finished ' + PLACE[rank + 1] : '') + (off ? ', away' : '') },
         h('b', {}, s && mine(i) && s.kind !== 'local' ? 'You' : p.name), pips));
     });
   }
@@ -321,7 +331,6 @@
   }
 
   /* ---------- help ---------- */
-  document.querySelectorAll('.cellList').forEach(l => { for (const t in BN) l.append(h('div', {}, icon(t, 36), h('dt', {}, BN[t][0]), h('dd', {}, BN[t][1]))); });
   document.querySelector('#guide .rules').append(...Array.from(document.querySelector('#home .rules').children, n => n.cloneNode(true)));
   document.querySelectorAll('[data-guide]').forEach(b => { b.onclick = () => { if ($('menu').open) $('menu').close(); $('guide').showModal(); $('guide').scrollTop = 0; }; });
   $('menuOpen').onclick = () => $('menu').showModal();
@@ -329,7 +338,7 @@
   let tip = 0;
   board.onCell = n => {
     const o = V && V.cells[n]; if (!o || playing) return;
-    const l = $('label'); l.textContent = ''; l.className = ''; l.append(icon(o.t, 52), h('div', {}, h('strong', { lang: 'bn' }, BN[o.t][0]), h('span', { lang: 'bn' }, BN[o.t][1])));
+    const l = $('label'); l.textContent = ''; l.className = ''; l.append(pic(o.t, 52), h('div', {}, h('strong', { lang: 'bn' }, cell(o.t)[2]), h('span', { lang: 'bn' }, explain(o.t))));
     l.hidden = false; clearTimeout(tip); tip = setTimeout(() => { if (!playing) l.hidden = true; }, 3000);
   };
 
