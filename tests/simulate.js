@@ -1,15 +1,15 @@
 // Plays whole matches between computer players and checks the rules after every action.
-// Run with: node tests/simulate.js [matches per setup] [off|on: only with capturing off or on] [classic|amazon: only that board]
+// Run with: node tests/simulate.js [matches per setup] [classic|amazon: only that board]
 const E = require('../js/engine.js');
 const assert = require('assert');
 function rng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const N = Number(process.argv[2]) || 1000, table = {}, mean = {}, t0 = Date.now();
-for (const env of process.argv[4] ? [process.argv[4]] : Object.keys(E.LAYOUTS)) {
+for (const env of process.argv[3] ? [process.argv[3]] : Object.keys(E.LAYOUTS)) {
 const stats = {}, fx = {}, heads = {}; mean[env] = [];
-for (const capture of process.argv[3] ? [process.argv[3] === 'on'] : [false, true]) for (const n of [2, 3, 4]) {
+for (const n of [2, 3, 4]) {
   const turns = [], rolls = [];
   for (let g = 0; g < N; g++) {
-    const r = rng(g * 7919 + n * 31), S = E.create(Array.from({ length: n }, (_, i) => ({ name: 'P' + i })), { capture, env }, r);
+    const r = rng(g * 7919 + n * 31), S = E.create(Array.from({ length: n }, (_, i) => ({ name: 'P' + i })), { env }, r);
     // Nothing you are carried to may be a special cell.
     for (const c in S.cells) { const o = S.cells[c]; if (o.to) assert(!S.cells[o.to] && (o.t !== 'balloon' ? o.to < c : o.to > c)); if (o.t === 'boost') assert(!S.cells[+c + 3] && +c + 3 < 100); }
     assert.equal(S.cells[E.LAYOUTS[env].curse[0]].t, 'curse');
@@ -28,7 +28,7 @@ for (const capture of process.argv[3] ? [process.argv[3] === 'on'] : [false, tru
           assert(E.clearOf(S.cells, e.head), 'the moving snake keeps away from other dangers');
           assert(S.players.every(p => p.token.pos !== e.head), 'the snake never lands on a token');
           for (const c in S.cells) assert(S.cells[c].t === 'roam' || (S.cells[c].to !== e.head && !(S.cells[c].t === 'boost' && +c + 3 === e.head)), 'nothing leads onto its head');
-        } if (e.e === 'fight') { const k = e.foe === 'snake' ? 'beat snake' : e.win ? 'beat croc' : 'bitten'; fx[k] = (fx[k] || 0) + 1; } if (e.e === 'card' || e.e === 'capture') fx[e.type || e.e] = (fx[e.type || e.e] || 0) + 1; });
+        } if (e.e === 'fight') { const k = e.foe === 'snake' ? 'beat snake' : e.win ? 'beat croc' : 'bitten'; fx[k] = (fx[k] || 0) + 1; } if (e.e === 'card') fx[e.type] = (fx[e.type] || 0) + 1; });
       assert.equal(ev.some(e => e.e === 'roam'), Math.floor(S.rounds / 3) > was, 'the snake moves every 3 rounds');
       S.players.forEach(p => { const t = p.token; assert(p.swords >= 0 && Number.isInteger(t.pos) && t.pos >= 0 && t.pos <= 100 && (!t.stuck || S.cells[t.pos].t === 'sand')); });
       assert(++k < 20000, 'match never ends');
@@ -39,9 +39,9 @@ for (const capture of process.argv[3] ? [process.argv[3] === 'on'] : [false, tru
   }
   mean[env].push(turns.reduce((a, b) => a + b, 0) / N);
   const q = (a, p) => a.sort((x, y) => x - y)[Math.floor(a.length * p)];
-  stats[(capture ? 'capture, ' : '') + n + ' players'] = table[env + ', ' + (capture ? 'capture, ' : '') + n + ' players'] = { 'turns each': Math.round(q(turns, .5)), 'slowest 5%': Math.round(q(turns, .95)), 'rolls in total': q(rolls, .5) };
+  stats[n + ' players'] = table[env + ', ' + n + ' players'] = { 'turns each': Math.round(q(turns, .5)), 'slowest 5%': Math.round(q(turns, .95)), 'rolls in total': q(rolls, .5) };
 }
-for (const t of ['snake', 'balloon', 'sand', 'sword', 'beat croc', 'beat snake', 'sixes', 'dodge', 'bitten', 'hole', 'star', 'boost', 'bomb'].concat(process.argv[3] === 'off' ? [] : 'capture')) assert(fx[t], 'never seen: ' + t);
+for (const t of ['snake', 'balloon', 'sand', 'sword', 'beat croc', 'beat snake', 'sixes', 'dodge', 'bitten', 'hole', 'star', 'boost', 'bomb']) assert(fx[t], 'never seen: ' + t);
 assert(fx.curse && fx.roam && Object.keys(heads).length > 12, 'the moving snake gets around');
 console.log('\n' + env);
 console.log('Three 6s in a row: ' + (fx.sixes / (N * Object.keys(stats).length)).toFixed(2) + ' times a match. Snakes that did not count: ' + (fx.dodge / (N * Object.keys(stats).length)).toFixed(2) + ' a match.');

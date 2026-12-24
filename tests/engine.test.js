@@ -3,7 +3,7 @@ const E = require('../js/engine.js');
 const assert = require('assert');
 const dice = (...d) => { let i = 0; return () => (i < d.length ? (d[i++] - 0.5) / 6 : 0.5); };
 function game(n, cells) {
-  const S = E.create(Array.from({ length: n }, (_, i) => ({ name: 'P' + i })), { capture: true });
+  const S = E.create(Array.from({ length: n }, (_, i) => ({ name: 'P' + i })), {});
   S.cells = cells || {}; S.cur = 0; return S;
 }
 const again = S => { S.cur = 0; S.phase = 'roll'; S.tries = S.sixes = 0; };
@@ -29,15 +29,17 @@ const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
   roll(S, 1, 2); roll(S, 1, 2); assert.equal(S.cur, 0); assert.equal(S.tries, 0);
   t.stuck = true; roll(S, 0, 4); assert.equal(S.cur, 1);   // a token in quicksand counts as out
 }
-{ // three 6s in a row send the token back to the start and end the turn; swords stay
+{ // three 6s in a row take the token back to where it was before the first one, and end the turn; swords stay
   const S = game(2), me = S.players[0], t = me.token; me.swords = 2; t.pos = 50;
   roll(S, 0, 6); roll(S, 0, 6); assert.equal(t.pos, 62); assert.equal(S.cur, 0); assert.equal(S.sixes, 2);
-  const ev = roll(S, 0, 6); assert(ev.some(e => e.e === 'sixes')); assert.equal(t.pos, 0); assert.equal(S.cur, 1); assert.equal(me.swords, 2); assert.equal(S.sixes, 0);
-  again(S); t.pos = 50; S.cells = { 58: { t: 'star' } };   // anything else in between starts the count again
-  roll(S, 0, 6); roll(S, 0, 2); assert.equal(S.cur, 0); roll(S, 0, 6); roll(S, 0, 6); assert.equal(t.pos, 70); assert.equal(S.cur, 0);
-  again(S); t.pos = 0; roll(S, 0, 3); roll(S, 0, 6); roll(S, 0, 6); assert.equal(t.pos, 7); roll(S, 0, 6); assert.equal(t.pos, 0); assert.equal(S.cur, 1);
+  const ev = roll(S, 0, 6); assert.equal(ev.find(e => e.e === 'sixes').to, 50); assert.equal(t.pos, 50); assert.equal(S.cur, 1); assert.equal(me.swords, 2); assert.equal(S.sixes, 0);
+  again(S); S.cells = { 52: { t: 'star' } };   // anything else in between starts the count again
+  roll(S, 0, 6); assert.equal(t.pos, 56); t.pos = 50; roll(S, 0, 2); assert.equal(S.cur, 0); roll(S, 0, 6); roll(S, 0, 6); assert.equal(t.pos, 64); roll(S, 0, 6); assert.equal(t.pos, 52); assert.equal(S.cur, 1);
+  again(S); S.cells = { 56: { t: 'balloon', to: 70 } }; t.pos = 50; roll(S, 0, 6); roll(S, 0, 6); assert.equal(t.pos, 76); roll(S, 0, 6); assert.equal(t.pos, 50);   // a ride is undone too
+  again(S); S.cells = { 56: { t: 'sand' } }; roll(S, 0, 6); assert(t.stuck); roll(S, 0, 6); roll(S, 0, 6); assert.equal(t.pos, 50); assert(!t.stuck);
+  again(S); S.cells = {}; t.pos = 0; roll(S, 0, 3); roll(S, 0, 6); roll(S, 0, 6); assert.equal(t.pos, 7); roll(S, 0, 6); assert.equal(t.pos, 0); assert.equal(S.cur, 1);   // it was not out yet
   roll(S, 1, 6); assert.equal(S.sixes, 1);   // each player has their own count
-  again(S); t.pos = 50; t.stuck = true; roll(S, 0, 6); roll(S, 0, 6); assert.equal(t.pos, 50); roll(S, 0, 6); assert.equal(t.pos, 0); assert(!t.stuck);
+  again(S); t.pos = 50; t.stuck = true; roll(S, 0, 6); roll(S, 0, 6); roll(S, 0, 6); assert.equal(t.pos, 50); assert(t.stuck); assert.equal(S.cur, 1);
 }
 { // a 6 onto any snake does nothing: no slide, no sword used, roll again; other dangers still count
   for (const type of ['snake', 'roam']) for (const swords of [0, 1]) {
@@ -68,7 +70,7 @@ const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
   again(S); t.pos = 49; roll(S, 0, 1); assert(t.pos <= 25);
 }
 { // swords add up and save you from snakes too, one each time, but not from the moving snake
-  const S = game(2, { 8: { t: 'sword' }, 20: { t: 'snake', to: 6 }, 30: { t: 'roam', to: 9 }, 50: { t: 'croc' } }), me = S.players[0], t = me.token; S.opts.capture = false; S.first = -1;
+  const S = game(2, { 8: { t: 'sword' }, 20: { t: 'snake', to: 6 }, 30: { t: 'roam', to: 9 }, 50: { t: 'croc' } }), me = S.players[0], t = me.token; S.first = -1;
   for (let k = 1; k <= 3; k++) { again(S); t.pos = 6; roll(S, 0, 2); assert.equal(me.swords, k); }
   again(S); t.pos = 18; roll(S, 0, 2); assert.equal(t.pos, 20); assert.equal(me.swords, 2);
   again(S); t.pos = 28; roll(S, 0, 2); assert.equal(t.pos, 9); assert.equal(me.swords, 2);
@@ -77,9 +79,9 @@ const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
   again(S); t.pos = 18; roll(S, 0, 2); assert.equal(t.pos, 6); assert.equal(S.players[1].swords, 0);
 }
 for (const env of Object.keys(E.LAYOUTS)) { // each board is the same every game, dangers are spread out, and a game does not change the next one
-  const make = () => E.create([{ name: 'a' }, { name: 'b' }], { capture: true, env }), S = make(), c = S.cells, all = Object.keys(c).map(Number), count = {};
+  const make = () => E.create([{ name: 'a' }, { name: 'b' }], { env }), S = make(), c = S.cells, all = Object.keys(c).map(Number), count = {};
   all.forEach(n => { count[c[n].t] = (count[c[n].t] || 0) + 1; });
-  assert.deepEqual(count, { snake: 4, roam: 1, balloon: 5, croc: 6, sword: 7, sand: 3, bomb: 3, hole: 2, curse: 1, star: 4, boost: 4, safe: 4 });
+  assert.deepEqual(count, { snake: 4, roam: 1, balloon: 5, croc: 6, sword: 7, sand: 3, bomb: 3, hole: 2, curse: 1, star: 4, boost: 4 });
   all.forEach(n => { const o = c[n]; if (o.to) assert(!c[o.to] && (o.t === 'balloon' ? o.to > n : o.to < n)); if (o.t === 'boost') assert(!c[n + 3]); });
   const croc = all.filter(n => c[n].t === 'croc'), swords = all.filter(n => c[n].t === 'sword');
   assert.deepEqual([swords.filter(n => n < croc[0]).length, swords.filter(n => n > croc[2] && n < croc[3]).length], [6, 1]);
@@ -97,7 +99,7 @@ for (const env of Object.keys(E.LAYOUTS)) { // each board is the same every game
   for (const env in THEMES) for (const t in E.LAYOUTS[env]) { const c = THEMES[env].cells[t]; assert(ICONS[THEMES[env].emblem] && c.length === 4 && c.every(Boolean) && (t === 'croc' || ICONS[c[0]]), env + ' ' + t); }
 }
 { // the curse: pick a rival, their token goes 20 back
-  const S = game(3, { 40: { t: 'curse' } }), [a, b, c] = S.players.map(p => p.token); S.opts.capture = false;
+  const S = game(3, { 40: { t: 'curse' } }), [a, b, c] = S.players.map(p => p.token);
   a.pos = 38; roll(S, 0, 2); assert.equal(S.cur, 1);   // nobody to curse yet
   again(S); a.pos = 38; b.pos = 66; b.stuck = true; roll(S, 0, 2);
   assert.equal(b.pos, 46); assert(!b.stuck); assert.equal(S.cur, 1);   // only one rival: no question
@@ -119,16 +121,9 @@ for (const env of Object.keys(E.LAYOUTS)) { // each board is the same every game
   again(S); t.pos = 58; roll(S, 0, 2); assert.equal(S.cur, 1);
   roll(S, 1, 2); assert.equal(S.cur, 1); roll(S, 1, 2); assert.equal(S.cur, 0);
 }
-{ // capture sends a rival back to the start, but not from a safe zone or cell 1
-  const S = game(2, { 20: { t: 'safe' } }), a = S.players[0].token, b = S.players[1].token;
-  a.pos = 10; b.pos = 13; roll(S, 0, 3); assert.equal(b.pos, 0); assert.equal(S.cur, 1);
-  again(S); a.pos = 17; b.pos = 20; roll(S, 0, 3); assert.equal(b.pos, 20);
-}
-{ // with capturing off, tokens share a cell and there are no safe zones
-  const S = game(2), a = S.players[0].token, b = S.players[1].token; S.opts.capture = false;
+{ // tokens can share a cell
+  const S = game(2), a = S.players[0].token, b = S.players[1].token;
   a.pos = 10; b.pos = 13; roll(S, 0, 3); assert.equal(a.pos, 13); assert.equal(b.pos, 13);
-  const cells = Object.values(E.create([{ name: 'a' }, { name: 'b' }], {}).cells);
-  assert(!cells.some(c => c.t === 'safe')); assert(cells.some(c => c.t === 'sand'));
 }
 { // 100 takes an exact roll; less is a normal move, more is no move
   const S = game(2), t = S.players[0].token; t.pos = 97;

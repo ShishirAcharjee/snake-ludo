@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-512.png">
-<link rel="stylesheet" href="css/style.css?v=13">
+<link rel="stylesheet" href="css/style.css?v=14">
 </head>
 <body>
 <noscript>Snake Ludo needs JavaScript to run.</noscript>
@@ -39,11 +39,10 @@
       <li>গুটি বাইরে না থাকলে ৬ তোলার জন্য প্রতি দানে <b>২</b> বার সুযোগ পাবে।</li>
       <li>গুটি বাইরে থাকলে প্রতি দানে একবার ডাইস চালবে।</li>
       <li>সবার আগে গুটি <b>১০০</b> নম্বর ঘরে নিতে পারলে প্রথম!</li>
-      <li>পরপর <b>তিনবার ৬</b> উঠলে গুটি একেবারে শুরুতে ফিরে যাবে।</li>
+      <li>পরপর <b>তিনবার ৬</b> উঠলে প্রথম ৬-এর আগে গুটি যে ঘরে ছিল সেখানেই ফিরে যাবে, আর দান শেষ হবে।</li>
       <li>৬ উঠে <span class="mouth">সাপের</span> মুখে পড়লে সাপ কিছু করবে না, কারণ আরও একবার ডাইস চালা বাকি আছে।</li>
       <li>১০০-তে পৌঁছাতে ঠিক সংখ্যাটি লাগবে। যেমন ৯৭ নম্বর ঘরে থাকলে ৩ উঠলে পৌঁছাবে, ৩-এর বেশি উঠলে চাল দেওয়া যাবে না।</li>
       <li>কেউ জিতলেও খেলা থামবে না। শুধু একজন বাকি থাকা পর্যন্ত অন্যরা খেলতে থাকবে।</li>
-      <li>গুটি কাটা চালু থাকলে প্রতিপক্ষের গুটির ঘরে পড়লে সেই গুটি শুরুতে ফিরে যাবে।</li>
     </ul>
     <h2>কোন ঘরে কী হয়</h2>
     <dl class="cellList"></dl>
@@ -68,10 +67,6 @@
   </div>
   <div class="card">
     <fieldset id="optEnv" class="two envs"><legend>Board</legend></fieldset>
-    <fieldset id="optCapture" class="two"><legend>Capture rivals</legend>
-      <label><input type="radio" name="capture" value="0"><span>Off<small>Everyone is safe</small></span></label>
-      <label><input type="radio" name="capture" value="1"><span>On<small>Land on a rival to send them back</small></span></label>
-    </fieldset>
     <button type="button" id="start" class="btn main hostonly">Start game</button>
     <p id="startNote" class="hint" role="status"></p>
   </div>
@@ -120,14 +115,14 @@
 </div></dialog>
 <dialog id="over"><div class="dlg"></div></dialog>
 
-<script src="js/config.js?v=13"></script>
+<script src="js/config.js?v=14"></script>
 <script src="js/peerjs.min.js"></script>
-<script src="js/icons.js?v=13"></script>
-<script src="js/engine.js?v=13"></script>
-<script src="js/themes.js?v=13"></script>
-<script src="js/room.js?v=13"></script>
-<script src="js/board.js?v=13"></script>
-<script src="js/scene.js?v=13"></script>
-<script src="js/ui.js?v=13"></script>
+<script src="js/icons.js?v=14"></script>
+<script src="js/engine.js?v=14"></script>
+<script src="js/themes.js?v=14"></script>
+<script src="js/room.js?v=14"></script>
+<script src="js/board.js?v=14"></script>
+<script src="js/scene.js?v=14"></script>
+<script src="js/ui.js?v=14"></script>
 </body>
 </html>

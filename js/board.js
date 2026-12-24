@@ -76,12 +76,11 @@
       const key = JSON.stringify(cells, (k, v) => (v && v.t === 'roam' ? undefined : v)) + env;
       if (key === this.key) return this.roam(cells);
       this.key = key; this.lair = ''; this.toks = {}; this.svg.textContent = ''; this.svg.dataset.env = env; this.nums = {}; this.lines = [];
-      const ground = el('g', {}, this.svg), g = el('g', {}, this.svg);
-      if (T.river) this.river(ground, T.river);
+      const g = el('g', {}, this.svg);
       const tall = H >= 124, wide = W >= 124, size = tall || wide ? 72 : 57;
       for (let n = 1; n <= E.GOAL; n++) {
         const c = E.PATH[n], x = c.x * W, y = c.y * H, cx = x + W / 2, cy = y + H / 2, o = cells[n];
-        ground.insertBefore(el('rect', { x: x, y: y, width: W, height: H, class: 'cell c' + (c.x + c.y * 2) % 5 }), ground.querySelector('.river'));
+        el('rect', { x: x, y: y, width: W, height: H, class: 'cell c' + (c.x + c.y * 2) % 5 }, g);
         if (n === E.GOAL) {
           el('rect', { x: x + 5, y: y + 5, width: W - 10, height: H - 10, rx: 14, class: 'tile goal' }, g);
           const lines = wide ? [T.home] : T.home.split(' '), up = 10 * (lines.length - 1) - (tall ? 6 : 0) * (lines.length - 1);
@@ -101,7 +100,7 @@
       const nums = Object.keys(cells).map(Number);
       nums.filter(n => cells[n].t === 'croc' && cells[n].at === n).forEach(n => {
         const a = E.PATH[n - 1].x, x = Math.min(a, E.PATH[n + 1].x) * W, y = E.PATH[n].y * H, k = Math.min((3 * W - 24) / 300, (H - 24) / 88), sx = Math.min((3 * W - 24) / 300, k * 1.35);
-        el('rect', { x: x + 5, y: y + 5, width: 3 * W - 10, height: H - 10, rx: 14, class: 'tile water' }, g);
+        el('rect', { x: x + 5, y: y + 5, width: 3 * W - 10, height: H - 10, rx: 14, class: 'tile' }, g);
         // It faces whoever is coming.
         longCroc(el('g', { transform: 'translate(' + (x + 1.5 * W) + ' ' + (y + H - 8 - 88 * k) + ') scale(' + (a * W === x ? sx : -sx) + ' ' + k + ') translate(-150 0)' }, g));
         [n - 1, n, n + 1].forEach(m => { el('text', { x: E.PATH[m].x * W + 13, y: y + 33, class: 'num small halo' }, g).textContent = m; });
@@ -134,16 +133,6 @@
       this.snake(this.roamer, n, cells[n].to, this.theme.roamer);
     }
     vanish() { this.roamer.classList.add('gone'); }
-    // A smooth line through the points, widening towards the mouth at the bottom.
-    river(g, pts) {
-      const P = pts.map(p => [p[0] * W, p[1] * H]), r = el('g', { class: 'river' }, g);
-      let d = 'M' + P[0].join(' ');
-      for (let i = 0; i < P.length - 1; i++) {
-        const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], e = P[Math.min(P.length - 1, i + 2)];
-        d += 'C' + [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6, c[0], c[1]].map(v => v.toFixed(1)).join(' ');
-      }
-      ['bank', 'stream', 'ripple'].forEach(k => el('path', { d: d, class: k }, r));
-    }
     // A leafy vine to climb, instead of the balloon's dotted line.
     vine(g, a, b) {
       const p = at(a), q = at(b), L = Math.hypot(q.x - p.x, q.y - p.y), ux = (q.x - p.x) / L, uy = (q.y - p.y) / L, end = L - 40;

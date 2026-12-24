@@ -6,7 +6,7 @@
   const GOAL = 100;
   const CURSE_BACK = 20;   // how far the curse sends a rival back
   const ROAM_ROUNDS = 3;   // the moving snake moves after this many rounds
-  const SIXES = 3;   // this many 6s in a row send you back to the start
+  const SIXES = 3;   // this many 6s in a row take you back to where you were before the first of them
   const TRIES = 2;   // rolls you get per turn while your token is not out
 
   // Cell 1 is bottom-left; rows run back and forth up to 100 at top-left.
@@ -38,8 +38,7 @@
     hole: [62, 71],
     curse: [40],
     star: [18, 48, 67, 96],
-    boost: [9, 34, 63, 89],
-    safe: [22, 43, 60, 80]
+    boost: [9, 34, 63, 89]
   };
   LAYOUTS.amazon = {
     snake: { 32: 15, 42: 21, 73: 54, 96: 76 },
@@ -52,8 +51,7 @@
     hole: [63, 93],
     curse: [38],
     star: [6, 41, 70, 94],
-    boost: [5, 46, 62, 92],
-    safe: [14, 44, 64, 84]
+    boost: [5, 46, 62, 92]
   };
   function makeBoard(env) {
     const cells = {}, LAYOUT = LAYOUTS[env];
@@ -108,22 +106,19 @@
     rng = rng || random;
     const env = Object.keys(LAYOUTS).indexOf(opts.env) >= 0 ? opts.env : 'classic';
     const S = {
-      opts: { capture: !!opts.capture, env: env }, cells: makeBoard(env),
+      opts: { env: env }, cells: makeBoard(env),
       players: players.map(p => ({ name: p.name, look: p.look, skip: false, swords: 0, token: { pos: 0, stuck: false } })),
-      cur: int(rng, 0, players.length - 1), turn: 0, phase: 'roll', die: 0, tries: 0, sixes: 0, again: false, ranks: [], rounds: 0
+      cur: int(rng, 0, players.length - 1), turn: 0, phase: 'roll', die: 0, tries: 0, sixes: 0, before: null, again: false, ranks: [], rounds: 0
     };
     S.first = S.cur;   // a round is over each time the turn comes back to this player
-    // Safe zones only mean something when tokens can be captured.
-    if (!S.opts.capture) for (const n in S.cells) if (S.cells[n].t === 'safe') delete S.cells[n];
     begin(S);
     return S;
   }
-  function begin(S) { S.turn++; S.phase = 'roll'; S.die = 0; S.tries = S.sixes = 0; S.again = false; }
+  function begin(S) { S.turn++; S.phase = 'roll'; S.die = 0; S.tries = S.sixes = 0; S.before = null; S.again = false; }
 
   const done = pl => pl.token.pos === GOAL;
   // Reaching 100 takes an exact roll; anything higher is not a move.
   const canMove = (t, d) => (t.pos === 0 ? d === 6 : t.pos < GOAL && t.pos + d <= GOAL && (!t.stuck || d % 2 === 1));
-  const isSafe = (S, n) => n === 1 || (!!S.cells[n] && S.cells[n].t === 'safe');
 
   // Returns a list of events for the screens to play, or null if the action is not allowed.
   function act(S, p, a, rng) {
@@ -141,9 +136,10 @@
     G.ev.push({ e: 'roll', p: p, d: d });
     S.again = d === 6;
     S.sixes = S.again ? S.sixes + 1 : 0;
+    if (S.sixes === 1) S.before = { pos: t.pos, stuck: t.stuck };
     if (S.sixes === SIXES) {
-      t.pos = 0; t.stuck = S.again = false;
-      G.ev.push({ e: 'sixes', p: p });
+      t.pos = S.before.pos; t.stuck = S.before.stuck; S.again = false;
+      G.ev.push({ e: 'sixes', p: p, to: t.pos, stuck: t.stuck });
       return finish(G);
     }
     if (canMove(t, d)) return move(G);
@@ -213,12 +209,6 @@
       }
       else if (c.t === 'bomb') { me.skip = true; card('bomb', me.name + ' misses the next turn!'); }
     }
-    if (S.opts.capture && !isSafe(S, t.pos)) S.players.forEach((pl, pi) => {
-      const o = pl.token;
-      if (pi === p || o.pos !== t.pos) return;
-      o.pos = 0; o.stuck = false;
-      G.ev.push({ e: 'capture', p: pi, by: p, text: me.name + ' captured ' + pl.name + '!' });
-    });
     if (c && c.t === 'curse') {
       const v = victims(S, p);
       if (v.length > 1) { card('curse', 'Choose who to curse.'); S.phase = 'curse'; return; }
@@ -260,6 +250,6 @@
     if (S.phase === 'curse') return { a: 'curse', p: victims(S, p).sort((a, b) => b.from - a.from)[0].p };   // whoever is furthest ahead
     return { a: 'roll' };
   }
-  const API = { GOAL, TRIES, PATH, LAYOUTS, create, act, bot, victims, clearOf, DANGER, isSafe, random };
+  const API = { GOAL, TRIES, PATH, LAYOUTS, create, act, bot, victims, clearOf, DANGER, random };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Engine = API;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -6,14 +6,14 @@
 }
 /* environments */
 :root, [data-env=classic] {
-  --bg: #eef5f1; --c0: #ffd95a; --c1: #7fc4f5; --c2: #ffa867; --c3: #8fdc98; --c4: #c3adf5; --water: #fff; --goal: #14221d; --goal-ink: #fff;
+  --bg: #eef5f1; --c0: #ffd95a; --c1: #7fc4f5; --c2: #ffa867; --c3: #8fdc98; --c4: #c3adf5; --goal: #14221d; --goal-ink: #fff;
   --croc-top: #5fb546; --croc-low: #4b9c37; --croc-line: #173d12;
-  --i-snake: #0d8a3a; --i-roam: #33254f; --i-balloon: #d6246e; --i-sword: #3f5873; --i-curse: #7a1fa2; --i-sand: #a8701a; --i-hole: #1d1530; --i-star: #e08a00; --i-safe: #1668dc; --i-boost: #0a7f4f; --i-bomb: #cf2a26;
+  --i-snake: #0d8a3a; --i-roam: #33254f; --i-balloon: #d6246e; --i-sword: #3f5873; --i-curse: #7a1fa2; --i-sand: #a8701a; --i-hole: #1d1530; --i-star: #e08a00; --i-boost: #0a7f4f; --i-bomb: #cf2a26;
 }
 [data-env=amazon] {
-  --bg: #d3e8c8; --c0: #dcea9f; --c1: #a5d69a; --c2: #ecd596; --c3: #82c794; --c4: #c5dfae; --water: #d9f1fa; --goal: #ffc928; --goal-ink: #14221d;
+  --bg: #d3e8c8; --c0: #dcea9f; --c1: #a5d69a; --c2: #ecd596; --c3: #82c794; --c4: #c5dfae; --goal: #ffc928; --goal-ink: #14221d;
   --croc-top: #5d6f66; --croc-low: #42514a; --croc-line: #10201a;
-  --i-snake: #5b6b14; --i-roam: #c7221a; --i-balloon: #23702c; --i-sword: #4b5a63; --i-curse: #8a2be0; --i-sand: #4a4f57; --i-hole: #0d6fa3; --i-star: #d65a00; --i-safe: #8a4f1d; --i-boost: #7a4a1c; --i-bomb: #1f4fd8;
+  --i-snake: #5b6b14; --i-roam: #c7221a; --i-balloon: #23702c; --i-sword: #4b5a63; --i-curse: #8a2be0; --i-sand: #4a4f57; --i-hole: #0d6fa3; --i-star: #d65a00; --i-boost: #7a4a1c; --i-bomb: #1f4fd8;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -25,7 +25,7 @@ button, input { font: inherit; color: inherit; } button { cursor: pointer; touch
 :focus-visible { outline: 3px solid #1668dc; outline-offset: 2px; }
 .icon { display: block; flex: none; }
 .croc-line { stroke: var(--croc-line); stroke-width: 5; stroke-linejoin: round; } .croc-top { fill: var(--croc-top); } .croc-low { fill: var(--croc-low); }
-.i-snake { fill: var(--i-snake); } .i-roam { fill: var(--i-roam); } .i-balloon { fill: var(--i-balloon); } .i-sword { fill: var(--i-sword); } .i-curse { fill: var(--i-curse); } .i-sand { fill: var(--i-sand); } .i-hole { fill: var(--i-hole); } .i-star { fill: var(--i-star); } .i-safe { fill: var(--i-safe); } .i-boost { fill: var(--i-boost); } .i-bomb { fill: var(--i-bomb); }
+.i-snake { fill: var(--i-snake); } .i-roam { fill: var(--i-roam); } .i-balloon { fill: var(--i-balloon); } .i-sword { fill: var(--i-sword); } .i-curse { fill: var(--i-curse); } .i-sand { fill: var(--i-sand); } .i-hole { fill: var(--i-hole); } .i-star { fill: var(--i-star); } .i-boost { fill: var(--i-boost); } .i-bomb { fill: var(--i-bomb); }
 .card { background: var(--card); border-radius: 18px; padding: 20px; }
 .btn { border: 2px solid var(--edge); background: #fff; border-radius: 12px; padding: .6em 1.1em; font-weight: 700; min-height: 48px; }
 .btn:hover { border-color: var(--soft); }
@@ -131,11 +131,10 @@ body:not(.host) .hostonly { display: none; }
 
 /* board */
 .cell { stroke: #fff; stroke-width: 3; } .c0 { fill: var(--c0); } .c1 { fill: var(--c1); } .c2 { fill: var(--c2); } .c3 { fill: var(--c3); } .c4 { fill: var(--c4); }
-.tile { fill: #fff; } .tile.water { fill: var(--water); } .tile.goal { fill: var(--goal); } .tile.goal + .num, .tile.goal ~ .word { fill: var(--goal-ink); }
+.tile { fill: #fff; } .tile.goal { fill: var(--goal); } .tile.goal + .num, .tile.goal ~ .word { fill: var(--goal-ink); }
 .num { font: 700 42px 'Baloo 2', sans-serif; text-anchor: middle; fill: var(--ink); } .num.small { font-size: 26px; text-anchor: start; }
 .word { font: 700 23px 'Baloo 2', sans-serif; text-anchor: middle; fill: var(--ink); }
 .word.long { font-size: 20px; }
-.river { fill: none; stroke-linecap: round; } .river path { fill: none; } .bank { stroke: #f1e3ae; stroke-width: 84; } .stream { stroke: #6cc5ea; stroke-width: 68; } .ripple { stroke: #ffffff8c; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 34 46; }
 .vine { fill: none; stroke: #2c7a35; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; } .vine.under { stroke: #fff; stroke-width: 18; } .leaf { fill: #46a94c; stroke: #fff; stroke-width: 4; paint-order: stroke; stroke-linejoin: round; } [data-env=amazon] .tip { fill: #2c7a35; }
 .over { pointer-events: none; }
 .rope { fill: none; stroke: #d6246e; stroke-width: 8; stroke-linecap: round; stroke-dasharray: 1 17; } .rope.under { stroke: #fff; stroke-width: 16; stroke-dasharray: none; } .tip { fill: #d6246e; stroke: #fff; stroke-width: 6; paint-order: stroke; stroke-linejoin: round; }

@@ -144,8 +144,7 @@
     const host = room && room.isHost, ul = $('seats'); ul.textContent = '';
     lobby.seats.forEach((s, i) => ul.append(h('li', {}, face(s), s.name, h('span', { className: 'kind' }, mine(i) && s.kind !== 'local' ? 'You' : KIND[s.kind]),
       host && i > 0 && h('button', { type: 'button', 'aria-label': 'Remove ' + s.name, onclick: () => room.remove(i) }, '×'))));
-    tick('capture', lobby.opts.capture ? 1 : 0);
-    $('optCapture').disabled = $('optEnv').disabled = !host;
+    $('optEnv').disabled = !host;
     const n = lobby.seats.length;
     $('start').disabled = n < 2; $('addBot').disabled = $('addLocal').disabled = n >= R.MAX;
     $('startNote').textContent = host ? (n < 2 ? 'Invite a friend or add a computer player.' : '') : 'Waiting for ' + lobby.seats[0].name + ' to start the game…';
@@ -153,7 +152,6 @@
   $('addBot').onclick = () => room.addBot();
   $('addLocal').onclick = () => { const n = prompt('Name of the player sharing this device:'); if (n !== null) room.addLocal(n); };
   $('start').onclick = () => room.start();
-  document.querySelectorAll('[name=capture]').forEach(r => { r.onchange = () => room.setOpts({ capture: !!+r.value }); });
   $('share').onclick = async () => {
     const url = location.href.split('#')[0] + '#' + lobby.code, b = $('share');
     let ok = true;
@@ -225,14 +223,14 @@
       case 'out': T.pos = 1; board.speed(300); board.place(V); SFX.good(); drawPlayers(); tell(P.name + ' is on the board!'); await wait(550); break;
       case 'fly': { const ms = calmMotion ? 60 : FLY[e.how]; board.speed(ms); T.pos = e.to; board.place(V); drawPlayers(); await wait(ms + 120); break; }
       case 'card': SFX[GOOD[e.type] ? 'good' : 'bad'](); tell(P.name + ': ' + cell(e.type)[1], e.text); await label(cell(e.type)[2], e.type, explain(e.type), 2100); break;
-      case 'capture': SFX.bad(); T.pos = 0; T.stuck = false; board.place(V); drawPlayers(); tell(e.text, 'Back to the start.'); await wait(1400); break;
       case 'dodge':
         SFX.good(); tell(P.name + ' is safe from the ' + nameOf(e.type) + '!', 'A 6 gives another roll, so it doesn’t count.');
         await label(cell(e.type)[2], e.type, '৬ উঠেছে, তাই ' + cell(e.type)[2] + ' কিছু করবে না! আরও একবার ডাইস চালো।', 2100); break;
       case 'sixes': {
-        SFX.bad(); tell(P.name + ' rolled three 6s in a row!', 'Back to the start.');
-        await label('পরপর তিনটি ৬!', h('div', { className: 'three' }, dieFace(6, P), dieFace(6, P), dieFace(6, P)), P.name + ' একেবারে শুরুতে ফিরে গেল!', 2700, 'sixes'); if (me !== run) return;
-        T.pos = 0; T.stuck = false; board.place(V); drawPlayers(); await wait(500); break;
+        const same = T.pos === e.to, bn = e.to.toLocaleString('bn-BD');
+        SFX.bad(); tell(P.name + ' rolled three 6s in a row!', e.to ? (same ? 'Stays on ' : 'Back to ') + e.to + ', and the turn ends.' : 'Back to the start.');
+        await label('পরপর তিনটি ৬!', h('div', { className: 'three' }, dieFace(6, P), dieFace(6, P), dieFace(6, P)), P.name + (!e.to ? ' আবার শুরুতে ফিরে গেল!' : same ? ' ' + bn + ' নম্বর ঘরেই থাকবে।' : ' আগের জায়গায়, ' + bn + ' নম্বর ঘরে ফিরে গেল!'), 2700, 'sixes'); if (me !== run) return;
+        board.speed(same ? 60 : FLY.slide); T.pos = e.to; T.stuck = e.stuck; board.place(V); drawPlayers(); await wait(same ? 200 : FLY.slide + 200); break;
       }
       case 'say': tell(e.text); await wait(1000); break;
       case 'stick': T.stuck = true; board.place(V); break;
@@ -305,7 +303,7 @@
       const who = lobby && lobby.mine.length > 1 ? P.name + ', ' : '', up = s => (who ? who + s : s[0].toUpperCase() + s.slice(1));
       let title = P.name + '’s turn', sub = '';
       if (V.phase === 'over') title = 'Game over';
-      else if (ready) { title = up('your turn!'); sub = V.tries ? 'No 6 yet. Try ' + (V.tries + 1) + ' of ' + E.TRIES : V.sixes === 2 ? 'Two 6s! One more sends you back' : 'Tap the dice to roll'; }
+      else if (ready) { title = up('your turn!'); sub = V.tries ? 'No 6 yet. Try ' + (V.tries + 1) + ' of ' + E.TRIES : V.sixes === 2 ? 'Two 6s! One more takes you back' : 'Tap the dice to roll'; }
       else if (my) {
         title = up('curse someone'); sub = 'Who gets the curse?';
         const cast = p => act({ a: 'curse', p: p });
