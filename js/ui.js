@@ -15,6 +15,9 @@
   const face = (p, cls) => h('span', { className: 'face l' + p.look + ' ' + (cls || ''), style: 'background:' + LOOKS[p.look].color }, Array.from(p.name)[0].toUpperCase());
   const show = s => { ['home', 'lobby', 'game'].forEach(x => { $(x).hidden = x !== s; }); };
   const mine = p => !!lobby && lobby.mine.indexOf(p) >= 0;
+  // The Android app (android/web/app.js) listens to these to add its own touches; the website does nothing with them.
+  const announce = (what, detail) => dispatchEvent(new CustomEvent('sl-' + what, { detail: detail }));
+  const SKIN = self.SL_SKIN || {};
 
   /* ---------- environments ---------- */
   const THEMES = self.THEMES, ENVS = Object.keys(THEMES);
@@ -136,7 +139,7 @@
   }
   function drawNet() {
     const n = $('lobbyNet'); if (!room || !room.isHost) { n.textContent = ''; return; }
-    n.textContent = netState === 'online' ? 'Keep this page open: the game runs on your device.' :
+    n.textContent = netState === 'online' ? SKIN.hostNote || 'Keep this page open: the game runs on your device.' :
       netState === 'failed' ? 'Can’t get online right now. You can still play on this device.' : 'Opening the room…';
     $('share').disabled = netState !== 'online';
   }
@@ -157,6 +160,7 @@
     const n = lobby.seats.length;
     $('start').disabled = n < 2; $('addBot').disabled = $('addLocal').disabled = n >= R.MAX;
     $('startNote').textContent = host ? (n < 2 ? 'Invite a friend or add a computer player.' : '') : 'Waiting for ' + lobby.seats[0].name + ' to start the game…';
+    announce('lobby', lobby);
   }
   $('addBot').onclick = () => room.addBot();
   $('addLocal').onclick = () => { const n = prompt('Name of the player sharing this device:'); if (n !== null) room.addLocal(n); };
@@ -169,7 +173,7 @@
       else { await navigator.clipboard.writeText(url); b.textContent = 'Link copied'; }
     } catch (e) { ok = e.name === 'AbortError'; }
     if (!ok) prompt('Copy this link:', url);
-    setTimeout(() => { b.textContent = 'Copy invite link'; }, 2000);
+    setTimeout(() => { b.textContent = SKIN.invite || 'Copy invite link'; }, 2000);
   };
 
   /* ---------- messages from the room ---------- */
@@ -219,6 +223,7 @@
   const GOOD = { curse: 1, sword: 1, balloon: 1, star: 1, bird: 1, boost: 1, rocket: 1 };
   async function show1(e, me) {
     const P = e.p != null ? V.players[e.p] : null, T = P && P.token;
+    announce('event', { e: e, mine: mine(e.p), name: P && P.name });
     const tell = (a, b) => { $('status').textContent = a; $('sub').textContent = b || ''; };
     switch (e.e) {
       case 'roll':
@@ -314,7 +319,7 @@
       const rank = (V.ranks || []).indexOf(i);
       if (rank >= 0) pips.append(h('strong', {}, PLACE[rank + 1])); else if (off) pips.append('away'); else pips.append(h('i', { className: p.token.pos ? 'out' : '' }), String(p.token.pos || (p.swords ? '' : 'Start')));
       if (p.swords && rank < 0) pips.append(h('span', { className: 'swords' }, pic('sword', 12), String(p.swords)));
-      ul.append(h('li', { className: (i === V.cur ? 'now' : '') + (off ? ' off' : ''), style: '--c:' + color(i), 'aria-label': p.name + ', ' + (p.token.pos ? 'on ' + p.token.pos : 'at the start') + (p.swords ? ', ' + THEMES[env].blades.toLowerCase() + ': ' + p.swords : '') + (rank >= 0 ? ', finished ' + PLACE[rank + 1] : '') + (off ? ', away' : '') },
+      ul.append(h('li', { className: (i === V.cur ? 'now' : '') + (off ? ' off' : ''), style: '--c:' + color(i) + ';--at:' + p.token.pos, 'data-initial': Array.from(p.name)[0].toUpperCase(), 'aria-label': p.name + ', ' + (p.token.pos ? 'on ' + p.token.pos : 'at the start') + (p.swords ? ', ' + THEMES[env].blades.toLowerCase() + ': ' + p.swords : '') + (rank >= 0 ? ', finished ' + PLACE[rank + 1] : '') + (off ? ', away' : '') },
         h('b', {}, s && mine(i) && s.kind !== 'local' ? 'You' : p.name), pips));
     });
   }
@@ -327,7 +332,7 @@
   }
   function drawDie(n, cls) {
     const b = $('die');
-    lastDie = n; b.textContent = ''; b.className = cls || ''; b.append(dieFace(n, V.players[V.cur]));
+    lastDie = n; b.textContent = ''; b.className = cls || ''; b.append((SKIN.die || dieFace)(n, V.players[V.cur], cls));
   }
   const act = a => { if (sent || playing) return; sent = true; clearInterval(clock); room.mine(a); if (sent) drawDock(); setTimeout(() => { if (sent && !playing && V) { sent = false; drawDock(); } }, 4000); };
 

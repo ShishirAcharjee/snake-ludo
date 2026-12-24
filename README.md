@@ -56,7 +56,31 @@ After changing the rules in `js/engine.js`, run the checks:
 node tests/engine.test.js && node tests/simulate.js
 ```
 
-When you change a script or the stylesheet, raise the `?v=21` number in `index.html` so players' browsers load the new version.
+When you change a script or the stylesheet, raise the `?v=22` number in `index.html` so players' browsers load the new version.
+
+## Android app
+
+`android/` is an app with a look of its own around the same game. It plays offline against the computer or with friends passing one phone around, and online in the same rooms as the website, so app and browser players can mix.
+
+| File | What it does |
+| --- | --- |
+| `android/web/index.html`, `app.css` | The app's page and its look, on top of `css/style.css` |
+| `android/web/worlds.js` | The landscape behind each board |
+| `android/web/app.js` | Offline games, sheets, vibration, the Back button, coming back to a game after the app was closed |
+| `android/app/src/main/java/…/MainActivity.kt` | Shows the page; full screen, sharing, invite links, keeping the screen on |
+| `android/app/src/main/java/…/RoomService.kt` | Keeps a room open for about 3 minutes while you are in another app, for example to send the code |
+
+The build copies `js/`, `css/` and `fonts/` into the app, so a change to the rules or boards reaches both. The ids in `android/web/index.html` have to match the ones `js/ui.js` looks for.
+
+To build it, open the `android` folder in Android Studio and press Run, or with the Android SDK installed:
+
+```bash
+cd android && ./gradlew assembleRelease
+```
+
+The app is then in `android/app/build/outputs/apk/release/app-release.apk`. Raise `versionCode` and `versionName` in `android/app/build.gradle.kts` for every update.
+
+Builds are signed with `android/test.keystore`, a public test key that is fine for sharing the file with friends. The Play Store needs a private key of your own: create one in Android Studio (**Build → Generate Signed App Bundle**), keep it out of the repository, and name it in `android/keystore.properties` with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`.
 
 ## Credits
 
