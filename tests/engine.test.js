@@ -82,20 +82,27 @@ const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
 }
 { // space: the worm, the laser, the teleporter and the plasma bomb
   const S = game(4, { 50: { t: 'worm' }, 60: { t: 'laser' }, 70: { t: 'swap' }, 80: { t: 'nova' } }), [a, b, c, d] = S.players.map(p => p.token);
-  for (let i = 0; i < 100; i++) { again(S); a.pos = 49; E.act(S, 0, { a: 'roll' }, (() => { let k = 0; return () => (k++ ? Math.random() : 0); })()); assert(a.pos >= 35 && a.pos <= 44); }
+  for (let i = 0; i < 100; i++) { again(S); a.pos = 49; E.act(S, 0, { a: 'roll' }, (() => { let k = 0; return () => (k++ ? Math.random() : 0); })()); assert(a.pos >= 22 && a.pos <= 40); }
   again(S); a.pos = 58; roll(S, 0, 2); assert(S.players[0].skip); S.players[0].skip = false;
   again(S); a.pos = 68; b.pos = 0; c.pos = 100; d.pos = 30; roll(S, 0, 2); assert.equal(a.pos, 30); assert.equal(d.pos, 70);   // only with someone who is on the way
   again(S); a.pos = 68; d.pos = 0; roll(S, 0, 2); assert.equal(a.pos, 70);
-  again(S); a.pos = 78; b.pos = 86; c.pos = 100; d.pos = 87; const ev = roll(S, 0, 2); assert.deepEqual([a.pos, b.pos, c.pos, d.pos], [74, 80, 100, 87]); assert.equal(ev.find(e => e.e === 'blast').hits.length, 2);
+  again(S); a.pos = 78; b.pos = 86; c.pos = 100; d.pos = 87; const ev = roll(S, 0, 2); assert.deepEqual([a.pos, b.pos, c.pos, d.pos], [69, 76, 100, 87]); assert.equal(ev.find(e => e.e === 'blast').hits.length, 2);
 }
-{ // space starts empty; one round of peace, three of slime aliens, peace, three of robots, and so on
-  const S = E.create([{ name: 'a' }, { name: 'b' }], { env: 'space' }), seen = []; assert.deepEqual(S.cells, {});
-  for (let k = 0; k < 34; k++) {
+{ // the alien planet starts with 5 rockets; one round of peace, six of slime aliens, peace, six of robots, and so on
+  const S = E.create([{ name: 'a' }, { name: 'b' }], { env: 'space' }), seen = [], rockets = JSON.stringify(S.cells), sum = [0, 4, 7, 11, 14, 18, 21];
+  const R = E.LAYOUTS.space.rocket; assert.equal(Object.keys(R).length, 5); for (const n in R) assert(R[n] > n && !R[R[n]]);
+  for (let k = 0; k < 60; k++) {
     S.players.forEach(p => { p.token.pos = 0; p.skip = false; }); S.tries = 1; S.phase = 'roll'; const ev = roll(S, S.cur, 1).filter(e => e.e === 'wave' || e.e === 'peace');
     assert.equal(ev.length, k % 2);   // once a round, when the turn is back at the first player
-    ev.forEach(e => { const kinds = Object.values(S.cells).map(c => c.t); seen.push(e.e === 'peace' ? '-' : e.crew[0] + e.n); assert.equal(kinds.length, e.e === 'peace' ? 0 : e.n * E.DROPS); assert(kinds.every(t => E.CREWS[e.crew].includes(t))); });
+    ev.forEach(e => {
+      const kinds = Object.values(S.cells).map(c => c.t).filter(t => t !== 'rocket'); seen.push(e.e === 'peace' ? '-' : e.crew[0] + e.n);
+      assert.equal(kinds.length, e.e === 'peace' ? 0 : sum[e.n]); assert(kinds.every(t => E.CREWS[e.crew].includes(t))); for (const n in R) assert(S.cells[n].t === 'rocket' && !S.cells[R[n]]);
+      if (e.e === 'peace') assert.equal(JSON.stringify(S.cells), rockets);
+    });
   }
-  assert.equal(seen.join(' '), 'g1 g2 g3 - z1 z2 z3 - g1 g2 g3 - z1 z2 z3 - g1');
+  assert.equal(seen.join(' '), 'g1 g2 g3 g4 g5 g6 - z1 z2 z3 z4 z5 z6 - g1 g2 g3 g4 g5 g6 - z1 z2 z3 z4 z5 z6 - g1 g2');
+  { const B = game(2, { 60: { t: 'nova' }, 50: { t: 'slime' } }); B.players[0].token.pos = 58; roll(B, 0, 2); assert.equal(B.players[0].token.pos, 49); assert(!B.players[0].token.fx); }   // never blown onto a trap
+  const Q = game(2, { 6: { t: 'rocket', to: 27 }, 50: { t: 'slime' } }), t = Q.players[0].token; t.pos = 4; const ev = roll(Q, 0, 2); assert.equal(t.pos, 27); assert(ev.some(e => e.e === 'fly' && e.how === 'rocket'));
 }
 { // quicksand lets go on odd numbers only
   const S = game(2, { 13: { t: 'sand' } }), t = S.players[0].token; t.pos = 10;
@@ -138,7 +145,7 @@ for (const env of FIXED) { // each board is the same every game, dangers are spr
 { // every environment names and draws every cell
   globalThis.self = globalThis; require('../js/icons.js'); require('../js/themes.js');
   assert.deepEqual(Object.keys(THEMES), Object.keys(E.LAYOUTS));
-  for (const env in THEMES) for (const t in E.LAYOUTS[env]) { const c = THEMES[env].cells[t]; assert(ICONS[THEMES[env].emblem] && c.length === 4 && c.every(Boolean) && (t === 'croc' || ICONS[c[0]]), env + ' ' + t); }
+  for (const env in THEMES) for (const t in E.LAYOUTS[env]) { const c = THEMES[env].cells[t]; assert(ICONS[THEMES[env].emblem] && c.length === 4 && c.slice(1).every(Boolean) && (THEMES[env].crews || t === 'croc' || ICONS[c[0]]), env + ' ' + t); }   // the planet has drawings of its own
 }
 { // the curse: pick a rival, their token goes 20 back
   const S = game(3, { 40: { t: 'curse' } }), [a, b, c] = S.players.map(p => p.token);

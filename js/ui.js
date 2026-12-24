@@ -38,7 +38,7 @@
   const read = e => { tick('ruleEnv', e); teach($('learn'), e); };
   function wear(e) {
     if (ENVS.indexOf(e) < 0 || (e === env && document.documentElement.dataset.env)) return;
-    env = e; document.documentElement.dataset.env = e; teach($('guide'), e);
+    env = e; document.documentElement.dataset.env = e; self.PLANET.show(!!THEMES[e].picture); teach($('guide'), e);
   }
   function envPicker(box, name, choose, short) {
     ENVS.forEach(e => box.append(h('label', {}, h('input', { type: 'radio', name: name, value: e, onchange: () => choose(e) }),
@@ -66,6 +66,7 @@
     turn: () => [660, 880].forEach((f, i) => tone(f, i * .1, .14)),
     curse: () => { tone(330, 0, .5, 'sawtooth', .07, 110); tone(311, .3, .9, 'sine', .12, 80); },
     hiss: () => { for (let i = 0; i < 6; i++) tone(2600 + Math.random() * 1800, i * .07, .06, 'sawtooth', .025); },
+    launch: () => { tone(60, 0, 1.5, 'sawtooth', .09, 420); tone(90, .45, 1.2, 'square', .04, 700); for (let i = 0; i < 12; i++) tone(300 + Math.random() * 900, i * .11, .1, 'sawtooth', .02); },
     pop: () => tone(300, 0, .12, 'sine', .09, 900), gulp: () => { tone(500, 0, .35, 'sine', .14, 90); tone(120, .3, .2, 'square', .05, 60); }, goo: () => [220, 180, 240].forEach((f, i) => tone(f, i * .09, .14, 'sine', .12, f * .6)),
     zap: () => { for (let i = 0; i < 4; i++) tone(1900 - i * 250, i * .08, .1, 'sawtooth', .06, 300); }, warp: () => { tone(240, 0, .6, 'sine', .11, 1500); tone(1500, .55, .5, 'sine', .09, 240); },
     boom: () => { tone(140, 0, .8, 'sawtooth', .13, 35); tone(75, 0, .9, 'square', .09, 30); }, ufo: () => { for (let i = 0; i < 7; i++) tone(i % 2 ? 620 : 480, i * .17, .2, 'sine', .08, i % 2 ? 480 : 620); },
@@ -213,9 +214,9 @@
     if (V.phase === 'over') drawOver();
     if (room) room.idle();
   }
-  const FLY = { slide: 900, float: 1000, dash: 400, warp: 600, throw: 900, worm: 500 };
+  const FLY = { slide: 900, float: 1000, dash: 400, warp: 600, throw: 900, worm: 500, rocket: 1200 };
   const PLACE = ['', '1st', '2nd', '3rd', '4th'];
-  const GOOD = { curse: 1, sword: 1, balloon: 1, star: 1, bird: 1, boost: 1, swap: 1 };
+  const GOOD = { curse: 1, sword: 1, balloon: 1, star: 1, bird: 1, boost: 1, swap: 1, rocket: 1 };
   async function show1(e, me) {
     const P = e.p != null ? V.players[e.p] : null, T = P && P.token;
     const tell = (a, b) => { $('status').textContent = a; $('sub').textContent = b || ''; };
@@ -234,8 +235,12 @@
           board.sink(e.p, true); SFX.gulp(); await wait(500); if (me !== run) return;
           board.speed(1); T.pos = e.to; board.place(V); drawPlayers(); await wait(120); board.sink(e.p, false); SFX.pop(); await wait(500); break;
         }
-        const ms = calmMotion ? 60 : FLY[e.how]; board.speed(ms); T.pos = e.to; board.place(V); drawPlayers(); await wait(ms + 120); break; }
-      case 'card': SFX[GOOD[e.type] ? 'good' : 'bad'](); tell(P.name + ': ' + cell(e.type)[1], e.text); await label(cell(e.type)[2], e.type, '', 1300); break;
+        const up = e.how === 'rocket', pad = T.pos;
+        if (up) { board.launch(e.p, pad, e.to); SFX.launch(); if (!calmMotion) { board.shiver(e.p, true); await wait(500); if (me !== run) return; board.shiver(e.p, false); } }
+        const ms = calmMotion ? 60 : FLY[e.how]; board.speed(ms); T.pos = e.to; board.place(V); drawPlayers(); await wait(ms + 120); if (up && me === run) { board.land(e.p, pad); board.burst('warp', e.to); } break; }
+      case 'card':
+        SFX[GOOD[e.type] ? 'good' : 'bad'](); tell(P.name + ': ' + cell(e.type)[1], e.text);
+        await (THEMES[env].crews ? detail(e.type, e.type === 'rocket' ? 1500 : 3000) : label(cell(e.type)[2], e.type, '', 1300)); break;
       case 'dodge':
         SFX.good(); tell(P.name + ' is safe from the ' + nameOf(e.type) + '!', 'A 6 gives another roll, so it doesn’t count.');
         await label('সুরক্ষিত!', e.type, '', 1300); break;
@@ -255,7 +260,7 @@
         const A = THEMES[env].crews[e.crew]; V.visit = { crew: e.crew, n: e.n };
         tell(e.n === 1 ? 'The ' + A.name + ' aliens are here!' : 'The ' + A.name + ' drop more traps!', 'Round ' + e.n + ' of ' + E.VISIT);
         board.fleet(V);
-        if (e.n === 1) { SFX.ufo(); await label(A.bn + ' এসেছে!', self.SPACE.saucer(e.crew, 150, E.VISIT), '', 1700, 'aliens'); if (me !== run) return; }
+        if (e.n === 1) { SFX.ufo(); await label(A.bn + ' এসেছে!', self.SPACE.saucer(e.crew, 150, E.VISIT), A.hello, 3000, 'aliens'); if (me !== run) return; }
         for (const a of e.add) {
           board.aim(a.n, true); await wait(calmMotion ? 60 : 270); if (me !== run) return;
           V.cells[a.n] = { t: a.t }; board.place(V); SFX.pop(); await wait(calmMotion ? 20 : 110); if (me !== run) return;
@@ -263,7 +268,7 @@
         board.park(V); await wait(350); break;
       }
       case 'peace':
-        tell('The aliens are gone!', 'One round of peace.'); SFX.good(); V.visit = null; V.cells = {}; board.place(V);
+        tell('The aliens are gone!', 'One round of peace.'); SFX.good(); V.visit = null; for (const n in V.cells) if (V.cells[n].t !== 'rocket') delete V.cells[n]; board.place(V);
         await label('শান্তি!', emblem('space', 52), '', 1200); break;
       case 'guard': T.guard = e.n; board.place(V); if (e.n) await wait(300); break;
       case 'saved':
@@ -302,6 +307,8 @@
         await label(PLACE[e.place] + ' place!', face(P, 'big'), P.name, 2200); board.arriving = -1; board.place(V); break;
     }
   }
+  // On the alien planet a pop-up tells what the cell does; the other boards show only its name.
+  const detail = (t, ms) => label(cell(t)[2], pic(t, 92), explain(t, env), ms, 'threat t-' + t);
   async function label(title, art, text, ms, cls) {
     const l = $('label'), me = run; l.hidden = true; l.getBoundingClientRect(); l.textContent = ''; l.className = cls || '';
     l.append(typeof art === 'string' ? pic(art, 52) : art, h('div', {}, h('strong', { lang: 'bn' }, title), text ? h('span', { lang: 'bn' }, text) : null));
@@ -383,8 +390,9 @@
   let tip = 0;
   board.onCell = n => {
     const o = V && V.cells[n]; if (!o || playing) return;
-    const l = $('label'); l.textContent = ''; l.className = ''; l.append(pic(o.t, 52), h('div', {}, h('strong', { lang: 'bn' }, cell(o.t)[2])));
-    l.hidden = false; clearTimeout(tip); tip = setTimeout(() => { if (!playing) l.hidden = true; }, 3000);
+    const l = $('label'), full = !!THEMES[env].crews; l.textContent = ''; l.className = full ? 'threat t-' + o.t : '';
+    l.append(pic(o.t, full ? 92 : 52), h('div', {}, h('strong', { lang: 'bn' }, cell(o.t)[2]), full ? h('span', { lang: 'bn' }, explain(o.t, env)) : null));
+    l.hidden = false; clearTimeout(tip); tip = setTimeout(() => { if (!playing) l.hidden = true; }, full ? 5000 : 3000);
   };
 
   /* ---------- full screen and rotation ---------- */

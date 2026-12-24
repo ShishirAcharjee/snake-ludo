@@ -102,7 +102,6 @@
           if (n === 1) el('text', { x: cx, y: cy + 32, class: 'word' }, g).textContent = 'START';
         }
       }
-      if (T.crews) this.stars(g);
       const nums = Object.keys(cells).map(Number);
       nums.filter(n => cells[n].t === 'croc' && cells[n].at === n).forEach(n => {
         const a = E.PATH[n - 1].x, x = Math.min(a, E.PATH[n + 1].x) * W, y = E.PATH[n].y * H, k = Math.min((3 * W - 24) / 300, (H - 24) / 88), sx = Math.min((3 * W - 24) / 300, k * 1.35);
@@ -111,7 +110,7 @@
         longCroc(el('g', { transform: 'translate(' + (x + 1.5 * W) + ' ' + (y + H - 8 - 88 * k) + ') scale(' + (a * W === x ? sx : -sx) + ' ' + k + ') translate(-150 0)' }, g));
         [n - 1, n, n + 1].forEach(m => { el('text', { x: E.PATH[m].x * W + 13, y: y + 33, class: 'num small halo' }, g).textContent = m; });
       });
-      this.den = el('g', {}, this.svg);
+      this.den = el('g', {}, this.svg); if (T.crews) { const R = E.LAYOUTS[env].rocket; for (const n in R) this.rope(el('g', { class: 'over flight' }, g), n, R[n]); for (const n in this.nums) g.appendChild(this.nums[n]); }
       const over = el('g', { class: 'over' }, this.svg);
       nums.filter(n => cells[n].t === 'balloon').forEach(n => {
         this[T.vines ? 'vine' : 'rope'](over, n, cells[n].to);
@@ -133,14 +132,6 @@
       this.sky = el('g', { class: 'over' }, this.svg); this.craft = null; this.crew = '';
       if (T.crews) this.traps(all); else this.roam(cells);
     }
-    // Small stars, always in the same places and clear of the numbers.
-    stars(g) {
-      let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
-      for (let i = 0; i < 90; i++) {
-        const cx = Math.floor(r() * 10), cy = Math.floor(r() * 10), side = Math.floor(r() * 4), f = .06 + r() * .88, e = .05 + r() * .13; if (!cx && !cy) continue;
-        el('circle', { cx: ((cx + (side > 1 ? f : side ? e : 1 - e)) * W).toFixed(1), cy: ((cy + (side < 2 ? f : side > 2 ? e : 1 - e)) * H).toFixed(1), r: (1.2 + r() * 2).toFixed(1), class: 'star' + (i % 6 ? '' : ' twinkle') }, g);
-      }
-    }
     // Show exactly the traps in cells: new ones pop up, old ones fizzle out.
     traps(cells) {
       const k = Math.min(1.25, Math.min(W, H) / 100 * (Math.max(W, H) > 123 ? 1.12 : .98));
@@ -152,6 +143,14 @@
         this.mark(n, true);
       }
     }
+    // A token climbs into its rocket and rides it to cell b.
+    launch(p, a, b) {
+      const g = this.toks[p], u = at(a), v = at(b), pad = this.laid[a]; if (!g) return;
+      g.firstChild.querySelector('.ride').setAttribute('transform', 'rotate(' + (Math.atan2(v.y - u.y, v.x - u.x) * 180 / Math.PI + 90) + ') scale(1.5)');
+      g.classList.add('riding'); if (pad) pad.classList.add('empty'); this.layer.appendChild(g); this.burst('smoke', a);
+    }
+    shiver(p, on) { const g = this.toks[p]; if (g) g.firstChild.classList.toggle('shiver', on); }
+    land(p, a) { const g = this.toks[p], pad = this.laid[a]; if (g) g.classList.remove('riding'); if (pad) pad.classList.remove('empty'); }
     // The number of a cell steps aside into the corner while there is a trap on it.
     mark(n, small) {
       const t = this.nums[n], p = E.PATH[n], c = at(n); if (small) this.field.appendChild(t); else this.svg.firstChild.appendChild(t);
@@ -184,7 +183,8 @@
       else if (kind === 'blast') {
         cells.forEach(k => { const p = E.PATH[k], r = el('rect', { x: p.x * W + 2, y: p.y * H + 2, width: W - 4, height: H - 4, rx: 10 }, g); r.style.animationDelay = Math.abs(k - n) * 60 + 'ms'; });
         el('circle', { cx: c.x, cy: c.y, r: 60 }, g); this.svg.classList.add('shake'); setTimeout(() => this.svg.classList.remove('shake'), 600);
-      } else [0, 1, 2].forEach(i => { const o = el('ellipse', { cx: c.x, cy: c.y, rx: 44, ry: 44 }, g); o.style.animationDelay = i * 130 + 'ms'; });
+      } else if (kind === 'smoke') for (let i = 0; i < 9; i++) { const o = el('circle', { cx: c.x, cy: c.y + 26, r: 15 + i % 3 * 6 }, g); o.style.setProperty('--x', (i - 4) * 17 + 'px'); o.style.setProperty('--y', (i % 3 * 9 - 4) + 'px'); }
+      else [0, 1, 2].forEach(i => { const o = el('ellipse', { cx: c.x, cy: c.y, rx: 44, ry: 44 }, g); o.style.animationDelay = i * 130 + 'ms'; });
       setTimeout(() => g.remove(), 1300);
     }
     sink(p, on) { const g = this.toks[p]; if (g) g.firstChild.classList.toggle('sunk', on); }
@@ -274,6 +274,7 @@
       const g = el('g', { class: 'tok', 'data-p': p }), b = el('g', { class: 'bob' }, g);
       const light = el('g', { class: 'light' }, b); el('circle', { r: 58, class: 'glow' }, light); el('path', { d: RAYS, class: 'rays' }, light);
       el('circle', { r: 42, class: 'pulse' }, b);
+      el('g', { class: 'ride' }, b).innerHTML = self.SPACE.RIDE;
       el('ellipse', { cy: 7, rx: 35, ry: 35, class: 'shade' }, b);
       el('circle', { r: 35, class: 'rim' }, b);
       el('circle', { r: 28, fill: LOOKS[pl.look].color }, b);

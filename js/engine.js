@@ -54,12 +54,13 @@
     bird: [6, 25, 41, 70],   // a star that also protects you
     boost: [5, 46, 62, 92]
   };
-  /* Space starts empty. Two kinds of aliens take turns: one round of peace, then a crew stays for VISIT
-     rounds and drops DROPS more traps in each of them, then everything is cleared for the next peace. */
-  LAYOUTS.space = {};
+  /* The alien planet starts with nothing but its rockets. Two kinds of aliens take turns: one round of peace, then
+     a crew stays for as many rounds as DROPS has numbers, and drops that many more traps in each of them. Then the
+     traps are cleared for the next peace. */
+  LAYOUTS.space = { rocket: { 7: 25, 22: 38, 41: 59, 55: 67, 74: 86 } };
   const CREWS = { glorp: ['slime', 'egg', 'worm'], zyrax: ['laser', 'swap', 'nova'] };
-  const VISIT = 3, DROPS = 7, AIMED = 4;   // AIMED: how many of the traps land just ahead of somebody
-  const NOVA = 6, NOVA_BACK = 6;           // how far a plasma bomb reaches, and how far it throws
+  const DROPS = [4, 3, 4, 3, 4, 3], VISIT = DROPS.length, AIMED = 3;   // AIMED: how many of a round's traps land just ahead of somebody
+  const NOVA = 6, NOVA_BACK = 10;          // how far a plasma bomb reaches, and how far it throws
   // Who is there in this round: null in peace, or { crew, n } with n counting from 1 to VISIT.
   function visitIn(round) {
     const names = Object.keys(CREWS), n = round % (VISIT + 1);
@@ -216,6 +217,7 @@
       else if ((c.t === 'snake' || c.t === 'croc') && me.swords) { me.swords--; G.ev.push({ e: 'fight', p: p, foe: c.t, win: true, left: me.swords }); }
       else if (c.t === 'snake' || c.t === 'roam') { card(c.t, 'Down to ' + c.to + '!'); fly(c.to, 'slide'); }
       else if (c.t === 'balloon') { card('balloon', 'Up to ' + c.to + '!'); fly(c.to, 'float'); }
+      else if (c.t === 'rocket') { card('rocket', 'Lift-off to ' + c.to + '!'); fly(c.to, 'rocket'); }
       else if (c.t === 'boost') { card('boost', '3 cells forward!'); fly(t.pos + 3, 'dash'); }
       else if (c.t === 'hole') {
         // Always lands on a plain cell, 5 to 30 back, so nothing chains.
@@ -231,7 +233,7 @@
       else if (c.t === 'slime' || c.t === 'egg') {
         t.fx = c.t; card(c.t, c.t === 'slime' ? 'The next roll counts half.' : 'The next roll goes backwards.'); G.ev.push({ e: 'fx', p: p, fx: t.fx });
       } else if (c.t === 'worm') {
-        const to = behind(G, t.pos, 6, 15); card('worm', 'Swallowed, and spat out on ' + to + '!'); fly(to, 'worm');
+        const to = behind(G, t.pos, 10, 28); card('worm', 'Swallowed, and spat out on ' + to + '!'); fly(to, 'worm');
       } else if (c.t === 'laser') { me.skip = true; card('laser', me.name + ' misses the next turn!'); G.ev.push({ e: 'zap', p: p, at: t.pos }); }
       else if (c.t === 'swap') {
         const o = S.players.map((x, k) => k).filter(k => k !== p && S.players[k].token.pos > 0 && !done(S.players[k]));
@@ -244,7 +246,9 @@
         const mid = t.pos, hits = []; card('nova', 'Everyone nearby is blown ' + NOVA_BACK + ' cells back!');
         S.players.forEach((x, k) => {
           const y = x.token, was = y.pos; if (was < 2 || was === GOAL || Math.abs(was - mid) > NOVA) return;
-          y.pos = Math.max(1, was - NOVA_BACK); hits.push({ p: k, from: was, to: y.pos });
+          // Nobody is blown onto another trap.
+          let to = Math.max(1, was - NOVA_BACK); while (S.cells[to]) to--;
+          y.pos = to; hits.push({ p: k, from: was, to: y.pos });
         });
         G.ev.push({ e: 'blast', p: p, at: mid, hits: hits });
       }
@@ -273,12 +277,14 @@
   // A new round in space: a crew arrives, drops more traps, or leaves.
   function invade(G, round) {
     const S = G.S, was = S.visit, now = S.visit = visitIn(round);
-    if (!now) { S.cells = {}; G.ev.push({ e: 'peace', crew: was && was.crew }); return; }
-    const kinds = CREWS[now.crew], add = [], here = S.players.map(x => x.token.pos), out = here.filter(n => n > 0 && n < GOAL);
-    // Never under a token, and never side by side, so at least half of the rolls from any cell are free of traps.
-    const free = (n, t) => n > (t === 'worm' ? 8 : 2) && n < GOAL - 1 && !S.cells[n] && !S.cells[n - 1] && !S.cells[n + 1] && here.indexOf(n) < 0;
-    for (let i = 0; i < DROPS; i++) {
-      const t = i < kinds.length * 2 ? kinds[i % kinds.length] : pick(G.rng, kinds);
+    if (!now) { S.cells = makeBoard('space'); G.ev.push({ e: 'peace', crew: was && was.crew }); return; }
+    const kinds = CREWS[now.crew], add = [], ends = Object.values(LAYOUTS.space.rocket), here = S.players.map(x => x.token.pos), out = here.filter(n => n > 0 && n < GOAL);
+    // Never on a cell with a token, never where a rocket starts or lands, and never side by side: at least half of the rolls from any cell are free of traps.
+    const trap = n => !!S.cells[n] && S.cells[n].t !== 'rocket';
+    const free = (n, t) => n > (t === 'worm' ? 8 : 2) && n < GOAL - 1 && !S.cells[n] && !trap(n - 1) && !trap(n + 1) && here.indexOf(n) < 0 && ends.indexOf(n) < 0;
+    const before = DROPS.slice(0, now.n - 1).reduce((a, b) => a + b, 0);
+    for (let i = 0; i < DROPS[now.n - 1]; i++) {
+      const t = kinds[(before + i) % kinds.length];
       const spots = (from, to) => { const o = []; for (let n = from; n <= Math.min(GOAL, to); n++) if (free(n, t)) o.push(n); return o; };
       const base = i < AIMED && out.length ? pick(G.rng, out) : 0, near = base ? spots(base + 1, base + 9) : [], o = near.length ? near : spots(1, GOAL);
       if (!o.length) continue;

@@ -13,7 +13,7 @@ There are three boards. The first two are equally hard and the same every game:
 
 The third one is different every time:
 
-- **Alien Space**: fly home to Earth across a board that starts with no special cells. After one quiet round the slimy Glorp aliens arrive for 3 rounds and drop more traps in each of them: slime (your next roll counts half), an egg (a baby alien makes you walk backwards) and a space worm. Then everything vanishes for one round of peace, and the robot Zyrax come for 3 rounds with lasers (miss a turn), teleporters (swap places with a rival) and plasma bombs (everyone nearby is blown back). And so on, in turns. The lamps on their ship show how many rounds they stay.
+- **Alien Planet**: find the way home to Earth across a glowing alien world. The board has 5 rockets to ride and nothing else at first. After one quiet round the slimy Glorp land for 6 rounds and add more traps in each of them, up to 21: slime (your next roll counts half), an egg (a baby alien makes you walk backwards) and a space worm. Then the traps vanish for one round of peace, and the robot Zyrax come for 6 rounds with lasers (miss a turn), teleporters (swap places with a rival) and plasma bombs (everyone nearby is blown back). And so on, in turns. A trap never lands on a cell with a token. The lamps on the ship show how many rounds the aliens stay.
 
 To change a fixed board, edit `LAYOUTS` in `js/engine.js`; its names and pictures are in `js/themes.js` and its colours in `css/style.css`.
 
@@ -42,6 +42,7 @@ Plain HTML, CSS and JavaScript with no build step.
 | `js/room.js` | Rooms, joining, reconnecting |
 | `js/board.js` | Draws the board, snakes and tokens |
 | `js/space.js` | The aliens, their ships and their traps |
+| `js/planet.js` | Paints the alien planet behind the board |
 | `js/scene.js` | The sword fight animations |
 | `js/ui.js` | Screens, animation, sound, full screen |
 | `js/config.js` | Connection settings and the idle timer |
@@ -56,7 +57,7 @@ After changing the rules in `js/engine.js`, run the checks:
 node tests/engine.test.js && node tests/simulate.js
 ```
 
-When you change a script or the stylesheet, raise the `?v=17` number in `index.html` so players' browsers load the new version.
+When you change a script or the stylesheet, raise the `?v=18` number in `index.html` so players' browsers load the new version.
 
 ## Credits
 

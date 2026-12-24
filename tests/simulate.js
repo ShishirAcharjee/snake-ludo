@@ -57,14 +57,14 @@ if (boards.includes('space')) { // no fixed cells here: check the traps the alie
     for (let g = 0; g < N; g++) {
       const r = rng(g * 7919 + n * 31), S = E.create(Array.from({ length: n }, (_, i) => ({ name: 'P' + i })), { env: 'space' }, r); let k = 0;
       while (S.phase !== 'over') {
-        const ev = E.act(S, S.cur, { a: 'roll' }, r), traps = Object.keys(S.cells).map(Number); assert(ev && ++k < 20000);
+        const ev = E.act(S, S.cur, { a: 'roll' }, r), traps = Object.keys(S.cells).map(Number).filter(c => S.cells[c].t !== 'rocket'); assert(ev && ++k < 20000);
         ev.forEach(e => {
           if (e.e === 'card') fx[e.type] = (fx[e.type] || 0) + 1;
           if (e.e === 'wave') e.add.forEach(a => { cells[a.n] = 1; assert(S.players.every(p => p.token.pos !== a.n), 'no trap under a token'); });
-          if (e.e === 'blast') assert(e.hits.some(x => x.p === e.p) && e.hits.every(x => x.to === Math.max(1, x.from - E.NOVA_BACK)));
+          if (e.e === 'blast') assert(e.hits.some(x => x.p === e.p) && e.hits.every(x => !S.cells[x.to] && x.to <= Math.max(1, x.from - E.NOVA_BACK) && x.to >= x.from - E.NOVA_BACK - 3));
         });
-        assert.deepEqual(S.visit, E.visitIn(S.rounds)); assert(S.visit ? traps.length > S.visit.n * 5 : !traps.length);
-        traps.forEach(c => { assert(c > 2 && c < 99 && !S.cells[c + 1]); assert(E.CREWS[S.visit.crew].includes(S.cells[c].t)); });
+        assert.deepEqual(S.visit, E.visitIn(S.rounds)); assert.equal(traps.length, S.visit ? E.DROPS.slice(0, S.visit.n).reduce((a, b) => a + b) : 0);
+        traps.forEach(c => { assert(c > 2 && c < 99 && !traps.includes(c + 1) && !Object.values(E.LAYOUTS.space.rocket).includes(c)); assert(E.CREWS[S.visit.crew].includes(S.cells[c].t)); });
         S.players.forEach(p => { const t = p.token; assert(Number.isInteger(t.pos) && t.pos >= 0 && t.pos <= 100 && [null, 'slime', 'egg'].includes(t.fx) && !(t.fx && !t.pos)); });
       }
       assert.deepEqual(S.ranks.slice().sort(), S.players.map((p, i) => i)); turns.push(S.turn / n); rolls.push(k);
@@ -72,14 +72,14 @@ if (boards.includes('space')) { // no fixed cells here: check the traps the alie
     mean.space.push(turns.reduce((a, b) => a + b, 0) / N);
     const q = (a, p) => a.sort((x, y) => x - y)[Math.floor(a.length * p)]; table['space, ' + n + ' players'] = { 'turns each': Math.round(q(turns, .5)), 'slowest 5%': Math.round(q(turns, .95)), 'rolls in total': q(rolls, .5) };
   }
-  const all = [].concat(...Object.values(E.CREWS)); all.forEach(t => assert(fx[t], 'never seen: ' + t)); assert(Object.keys(cells).length > 90);
+  const all = ['rocket'].concat(...Object.values(E.CREWS)); all.forEach(t => assert(fx[t], 'never seen: ' + t)); assert(Object.keys(cells).length > 80);
   console.log('\nspace\nTraps met in a match: ' + all.map(t => t + ' ' + (fx[t] / (3 * N)).toFixed(1)).join(', '));
 }
 console.table(table);
 // Every board has to be equally hard: compare the average match length.
 if (mean.classic) for (const env in mean) if (env !== 'classic') {
   const gaps = mean[env].map((m, i) => 100 * (m / mean.classic[i] - 1)); console.log(env + ' against classic, average match length: ' + gaps.map(g => (g > 0 ? '+' : '') + g.toFixed(1) + '%').join(', '));
-  // Space has no helpers and more traps, so its matches may be a little longer.
+  // The planet has more traps and fewer helpers, so its matches may be a little longer.
   if (N >= 1000) assert(gaps.every(g => Math.abs(g) < (env === 'space' ? 22 : 8)), env + ' is not as hard as classic');
 }
 console.log('Simulation passed: ' + N * Object.keys(table).length + ' matches in ' + (Date.now() - t0) + ' ms.');
