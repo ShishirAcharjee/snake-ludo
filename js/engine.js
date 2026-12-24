@@ -7,6 +7,7 @@
   const CURSE_BACK = 20;   // how far the curse sends a rival back
   const ROAM_ROUNDS = 3;   // the moving snake moves after this many rounds
   const SIXES = 3;   // this many 6s in a row take you back to where you were before the first of them
+  const GUARD = 2;   // rolls a lucky bird protects you for
   const TRIES = 2;   // rolls you get per turn while your token is not out
 
   // Cell 1 is bottom-left; rows run back and forth up to 100 at top-left.
@@ -50,7 +51,7 @@
     bomb: [23, 47, 83],
     hole: [63, 93],
     curse: [38],
-    star: [6, 41, 70, 94],
+    bird: [6, 25, 41, 70],   // a star that also protects you
     boost: [5, 46, 62, 92]
   };
   function makeBoard(env) {
@@ -107,7 +108,7 @@
     const env = Object.keys(LAYOUTS).indexOf(opts.env) >= 0 ? opts.env : 'classic';
     const S = {
       opts: { env: env }, cells: makeBoard(env),
-      players: players.map(p => ({ name: p.name, look: p.look, skip: false, swords: 0, token: { pos: 0, stuck: false } })),
+      players: players.map(p => ({ name: p.name, look: p.look, skip: false, swords: 0, token: { pos: 0, stuck: false, guard: 0 } })),
       cur: int(rng, 0, players.length - 1), turn: 0, phase: 'roll', die: 0, tries: 0, sixes: 0, before: null, again: false, ranks: [], rounds: 0
     };
     S.first = S.cur;   // a round is over each time the turn comes back to this player
@@ -134,6 +135,7 @@
   function roll(G) {
     const S = G.S, p = S.cur, t = S.players[p].token, d = S.die = int(G.rng, 1, 6);
     G.ev.push({ e: 'roll', p: p, d: d });
+    G.safe = t.guard > 0;
     S.again = d === 6;
     S.sixes = S.again ? S.sixes + 1 : 0;
     if (S.sixes === 1) S.before = { pos: t.pos, stuck: t.stuck };
@@ -155,10 +157,10 @@
     return o.length ? pick(G.rng, o) : 1;
   }
 
-  // Who can be cursed: every rival on the board.
+  // Who can be cursed: every rival on the board, unless a lucky bird protects them.
   function victims(S, p) {
     const o = [];
-    S.players.forEach((pl, k) => { const n = pl.token.pos; if (k !== p && n > 1 && n < GOAL) o.push({ p: k, from: n, to: Math.max(1, n - CURSE_BACK) }); });
+    S.players.forEach((pl, k) => { const n = pl.token.pos; if (k !== p && n > 1 && n < GOAL && !pl.token.guard) o.push({ p: k, from: n, to: Math.max(1, n - CURSE_BACK) }); });
     return o;
   }
   // The cell a cursed token lands on has no effect.
@@ -190,8 +192,11 @@
     }
     const c = S.cells[t.pos];
     if (c) {
+      const guard = n => { t.guard = n; G.safe = false; G.ev.push({ e: 'guard', p: p, n: n }); };
+      if (c.t === 'bomb' && G.safe) guard(0);   // the one danger that gets through, and it ends the protection
       // A snake does nothing to someone who got there with a 6: they still have another roll.
       if ((c.t === 'snake' || c.t === 'roam') && S.die === 6) G.ev.push({ e: 'dodge', p: p, type: c.t });
+      else if (G.safe && DANGER[c.t]) G.ev.push({ e: 'saved', p: p, type: c.t });
       // A sword is used up by itself on a crocodile or an ordinary snake. The moving snake is too quick for it.
       else if ((c.t === 'snake' || c.t === 'croc') && me.swords) { me.swords--; G.ev.push({ e: 'fight', p: p, foe: c.t, win: true, left: me.swords }); }
       else if (c.t === 'snake' || c.t === 'roam') { card(c.t, 'Down to ' + c.to + '!'); fly(c.to, 'slide'); }
@@ -202,6 +207,7 @@
         const to = behind(G, t.pos, 5, 30);
         card('hole', 'Pulled back to ' + to + '!'); fly(to, 'warp');
       } else if (c.t === 'star') { S.again = true; card('star', 'Roll again!'); }
+      else if (c.t === 'bird') { S.again = true; guard(GUARD); card('bird', 'Roll again, protected for ' + GUARD + ' rolls!'); }
       else if (c.t === 'sand') { t.stuck = true; card('sand', 'Roll an odd number to get out.'); G.ev.push({ e: 'stick', p: p }); }
       else if (c.t === 'sword') { me.swords++; G.ev.push({ e: 'arm', p: p, n: me.swords }); card('sword', me.swords > 1 ? 'That makes ' + me.swords + '.' : 'Ready for a fight!'); }
       else if (c.t === 'croc') {
@@ -211,7 +217,7 @@
     }
     if (c && c.t === 'curse') {
       const v = victims(S, p);
-      if (v.length > 1) { card('curse', 'Choose who to curse.'); S.phase = 'curse'; return; }
+      if (v.length > 1) { card('curse', 'Choose who to curse.'); spend(G); S.phase = 'curse'; return; }
       if (v.length) curse(G, v[0].p); else card('curse', 'Nobody to curse yet.');
     }
     finish(G);
@@ -229,7 +235,13 @@
     G.ev.push({ e: 'roam', from: from, head: r.head, to: to });
   }
 
+  // Each roll uses up one of the protected ones.
+  function spend(G) {
+    const p = G.S.cur, t = G.S.players[p].token; if (!G.safe) return;
+    G.safe = false; G.ev.push({ e: 'guard', p: p, n: --t.guard });
+  }
   function finish(G) {
+    spend(G);
     const S = G.S; let moves = false;
     if (S.again) { S.again = false; S.phase = 'roll'; S.die = 0; G.ev.push({ e: 'again', p: S.cur }); return; }
     for (;;) {

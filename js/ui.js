@@ -207,7 +207,7 @@
   }
   const FLY = { slide: 900, float: 1000, dash: 400, warp: 600, throw: 900 };
   const PLACE = ['', '1st', '2nd', '3rd', '4th'];
-  const GOOD = { curse: 1, sword: 1, balloon: 1, star: 1, boost: 1 };
+  const GOOD = { curse: 1, sword: 1, balloon: 1, star: 1, bird: 1, boost: 1 };
   async function show1(e, me) {
     const P = e.p != null ? V.players[e.p] : null, T = P && P.token;
     const tell = (a, b) => { $('status').textContent = a; $('sub').textContent = b || ''; };
@@ -222,10 +222,14 @@
         drawPlayers(); break;
       case 'out': T.pos = 1; board.speed(300); board.place(V); SFX.good(); drawPlayers(); tell(P.name + ' is on the board!'); await wait(550); break;
       case 'fly': { const ms = calmMotion ? 60 : FLY[e.how]; board.speed(ms); T.pos = e.to; board.place(V); drawPlayers(); await wait(ms + 120); break; }
-      case 'card': SFX[GOOD[e.type] ? 'good' : 'bad'](); tell(P.name + ': ' + cell(e.type)[1], e.text); await label(cell(e.type)[2], e.type, explain(e.type), 2100); break;
+      case 'card': SFX[GOOD[e.type] ? 'good' : 'bad'](); tell(P.name + ': ' + cell(e.type)[1], e.text); await label(cell(e.type)[2], e.type, explain(e.type), e.type === 'bird' ? 3300 : 2100); break;
       case 'dodge':
         SFX.good(); tell(P.name + ' is safe from the ' + nameOf(e.type) + '!', 'A 6 gives another roll, so it doesn’t count.');
         await label(cell(e.type)[2], e.type, '৬ উঠেছে, তাই ' + cell(e.type)[2] + ' কিছু করবে না! আরও একবার ডাইস চালো।', 2100); break;
+      case 'guard': T.guard = e.n; board.place(V); if (e.n) await wait(300); break;
+      case 'saved':
+        SFX.good(); tell(P.name + ' is protected from the ' + nameOf(e.type) + '!', 'The lucky bird’s light keeps you safe.');
+        await label('সুরক্ষিত!', 'bird', cell('bird')[2] + 'র আলোয় ' + cell(e.type)[2] + ' কোনো ক্ষতি করতে পারল না!', 2300); break;
       case 'sixes': {
         const same = T.pos === e.to, bn = e.to.toLocaleString('bn-BD');
         SFX.bad(); tell(P.name + ' rolled three 6s in a row!', e.to ? (same ? 'Stays on ' : 'Back to ') + e.to + ', and the turn ends.' : 'Back to the start.');
@@ -303,7 +307,7 @@
       const who = lobby && lobby.mine.length > 1 ? P.name + ', ' : '', up = s => (who ? who + s : s[0].toUpperCase() + s.slice(1));
       let title = P.name + '’s turn', sub = '';
       if (V.phase === 'over') title = 'Game over';
-      else if (ready) { title = up('your turn!'); sub = V.tries ? 'No 6 yet. Try ' + (V.tries + 1) + ' of ' + E.TRIES : V.sixes === 2 ? 'Two 6s! One more takes you back' : 'Tap the dice to roll'; }
+      else if (ready) { title = up('your turn!'); sub = V.tries ? 'No 6 yet. Try ' + (V.tries + 1) + ' of ' + E.TRIES : V.sixes === 2 ? 'Two 6s! One more takes you back' : P.token.guard ? (P.token.guard > 1 ? 'Protected for 2 rolls' : 'Protected for this roll') : 'Tap the dice to roll'; }
       else if (my) {
         title = up('curse someone'); sub = 'Who gets the curse?';
         const cast = p => act({ a: 'curse', p: p });

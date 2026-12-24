@@ -6,6 +6,8 @@
   // Cells are 100 units on their short side and stretch to fill the screen the other way.
   let W = 100, H = 100;
   let clips = 0;
+  // Twelve rays of light around a protected token.
+  const RAYS = Array.from({ length: 12 }, (_, i) => { const p = (r, d) => { const a = (i * 30 + d) * Math.PI / 180; return (r * Math.cos(a)).toFixed(1) + ' ' + (r * Math.sin(a)).toFixed(1); }; return 'M' + p(38, -9) + 'L' + p(i % 2 ? 56 : 66, 0) + 'L' + p(38, 9) + 'Z'; }).join('');
   const at = n => ({ x: E.PATH[n].x * W + W / 2, y: E.PATH[n].y * H + H / 2 });
 
   function el(tag, attrs, parent) {
@@ -75,7 +77,7 @@
       // The moving snake has layers of its own, so the rest stays put when it moves.
       const key = JSON.stringify(cells, (k, v) => (v && v.t === 'roam' ? undefined : v)) + env;
       if (key === this.key) return this.roam(cells);
-      this.key = key; this.lair = ''; this.toks = {}; this.svg.textContent = ''; this.svg.dataset.env = env; this.nums = {}; this.lines = [];
+      this.key = key; this.lair = ''; this.toks = {}; this.svg.textContent = ''; this.svg.dataset.env = env; this.nums = {}; this.tags = {}; this.lines = [];
       const g = el('g', {}, this.svg);
       const tall = H >= 124, wide = W >= 124, size = tall || wide ? 72 : 57;
       for (let n = 1; n <= E.GOAL; n++) {
@@ -90,7 +92,7 @@
           el('rect', { x: x + 5, y: y + 5, width: W - 10, height: H - 10, rx: 14, class: 'tile' }, g);
           const ix = cx + (wide ? 14 : 0), iy = cy + (tall ? 14 : wide ? 2 : 9);
           el('path', { d: ICONS[T.cells[o.t][0]], class: 'i-' + o.t, transform: 'translate(' + (ix - size / 2) + ' ' + (iy - size / 2) + ') scale(' + size / 512 + ')' }, g);
-          el('text', { x: x + 13, y: y + 33, class: 'num small' }, g).textContent = n;
+          this.tags[n] = el('text', { x: x + 13, y: y + 33, class: 'num small' }, g); this.tags[n].textContent = n;
         } else if (!o || o.t !== 'croc') {
           const t = this.nums[n] = el('text', o && o.t === 'snake' ? { x: x + 8, y: y + 28, class: 'num small' } : { x: cx, y: cy + (n === 1 ? 4 : 15), class: 'num' }, g);
           t.textContent = n;
@@ -116,6 +118,10 @@
       if (T.vines) for (const k in this.nums) {
         const c = at(k); if (+k === 1 || (cells[k] && cells[k].t === 'snake') || !this.lines.some(p => Math.hypot(p[0] - c.x, p[1] - c.y) < 38)) continue;
         const t = over.appendChild(this.nums[k]); t.setAttribute('x', E.PATH[k].x * W + 8); t.setAttribute('y', E.PATH[k].y * H + 28); t.setAttribute('class', 'num small halo');
+      }
+      if (T.vines) for (const k in this.tags) {
+        const x = E.PATH[k].x * W + 28, y = E.PATH[k].y * H + 24; if (cells[k].t === 'balloon' || !this.lines.some(p => Math.hypot(p[0] - x, p[1] - y) < 34)) continue;
+        over.appendChild(this.tags[k]).setAttribute('class', 'num small halo');
       }
       this.roamer = el('g', { class: 'over' }, this.svg);
       this.layer = el('g', {}, this.svg);
@@ -197,13 +203,14 @@
         g.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + k + ')';
         g.dataset.pos = t.pos;
         g.classList.toggle('can', !!can && can.indexOf(p) >= 0);
-        g.classList.toggle('stuck', !!t.stuck);
+        g.classList.toggle('stuck', !!t.stuck); g.dataset.guard = t.guard || 0;
       });
       for (const id in this.toks) if (!live[id]) { this.toks[id].remove(); delete this.toks[id]; }
       if (can && can.length) Object.values(this.toks).forEach(g => { if (g.classList.contains('can')) this.layer.appendChild(g); });
     }
     token(pl, p) {
       const g = el('g', { class: 'tok', 'data-p': p }), b = el('g', { class: 'bob' }, g);
+      const light = el('g', { class: 'light' }, b); el('circle', { r: 58, class: 'glow' }, light); el('path', { d: RAYS, class: 'rays' }, light);
       el('circle', { r: 42, class: 'pulse' }, b);
       el('ellipse', { cy: 7, rx: 35, ry: 35, class: 'shade' }, b);
       el('circle', { r: 35, class: 'rim' }, b);

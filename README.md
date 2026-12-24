@@ -9,7 +9,7 @@ Everyone has one token. Roll a 6 to bring it out (you get 2 tries per turn until
 There are two boards, equally hard and the same every game:
 
 - **Classic**: snakes, crocodiles, balloons and bombs.
-- **Amazon Forest**: anacondas, black caimans, jungle vines, spider webs, whirlpools, poison frogs and a coral snake that moves around. Machetes take the place of swords.
+- **Amazon Forest**: anacondas, black caimans, jungle vines, spider webs, whirlpools, poison frogs and a coral snake that moves around. Machetes take the place of swords, and a lucky toucan also protects you from every danger for your next 2 rolls, unless you meet a poison frog.
 
 To change a board, edit `LAYOUTS` in `js/engine.js`; its names and pictures are in `js/themes.js` and its colours in `css/style.css`.
 
@@ -51,7 +51,7 @@ After changing the rules in `js/engine.js`, run the checks:
 node tests/engine.test.js && node tests/simulate.js
 ```
 
-When you change a script or the stylesheet, raise the `?v=14` number in `index.html` so players' browsers load the new version.
+When you change a script or the stylesheet, raise the `?v=15` number in `index.html` so players' browsers load the new version.
 
 ## Credits
 
