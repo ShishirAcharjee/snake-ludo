@@ -44,10 +44,10 @@
       this.toks = {}; this.key = ''; this.arriving = '';
       svg.addEventListener('click', e => {
         const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 10, y = (e.clientY - r.top) / r.height * 10;
-        const t = e.target.closest('.tok.can'), id = g => this.onToken(g.dataset.id);
+        const t = e.target.closest('.tok.can'), id = g => this.onToken(+g.dataset.p);
         const n = E.PATH.findIndex(c => c && c.x === Math.floor(x) && c.y === Math.floor(y));
         if (t && this.onToken) return id(t);
-        // A tap anywhere on a movable token's cell counts too: fingers are bigger than tokens.
+        // A tap anywhere on such a token's cell counts too: fingers are bigger than tokens.
         const near = Object.values(this.toks).find(g => g.classList.contains('can') && +g.dataset.pos === n);
         if (near && this.onToken) return id(near);
         if (this.onCell && n > 0) this.onCell(n);
@@ -144,30 +144,30 @@
       el('path', { d: 'M-24 -13C-12 -31 18 -29 29 -11C34 -4 34 4 29 11C18 29 -12 31 -24 13Z', class: 'sk', fill: skin[0], stroke: skin[1] }, h);
       [-1, 1].forEach(k => { el('circle', { cx: 6, cy: 12 * k, r: 9, fill: '#fff' }, h); el('circle', { cx: 9, cy: 12 * k, r: 4.5, fill: '#14221d' }, h); });
     }
-    // Put every token where the state says. can: ids ('player.token') of the tokens that may be tapped.
+    // Put every token where the state says. can: the players whose tokens may be tapped.
     place(S, can) {
       this.last = [S, can];
       this.draw(S.cells);
-      const stacks = {}, live = {}, out = (t, id) => t.pos > 0 && (t.pos < E.GOAL || id === this.arriving);
-      S.players.forEach((pl, p) => pl.tokens.forEach((t, i) => { if (out(t, p + '.' + i)) (stacks[t.pos] = stacks[t.pos] || []).push(p + '.' + i); }));
-      S.players.forEach((pl, p) => pl.tokens.forEach((t, i) => {
-        const id = p + '.' + i; let g = this.toks[id];
-        if (!out(t, id)) return;
-        live[id] = 1;
-        const st = stacks[t.pos], n = st.length, j = st.indexOf(id), c = at(t.pos);
+      const stacks = {}, live = {}, out = (t, p) => t.pos > 0 && (t.pos < E.GOAL || p === this.arriving);
+      S.players.forEach((pl, p) => { if (out(pl.token, p)) (stacks[pl.token.pos] = stacks[pl.token.pos] || []).push(p); });
+      S.players.forEach((pl, p) => {
+        const t = pl.token; let g = this.toks[p];
+        if (!out(t, p)) return;
+        live[p] = 1;
+        const st = stacks[t.pos], n = st.length, j = st.indexOf(p), c = at(t.pos);
         let x = c.x, y = c.y, k = 1;
-        if (n > 1) { k = n > 4 ? .48 : n > 2 ? .6 : .72; const a = j / n * 2 * Math.PI - Math.PI / 2 - (n === 2 ? Math.PI / 4 : 0), r = n > 4 ? 31 : 25; x += Math.cos(a) * r; y += Math.sin(a) * r; }
-        if (!g) { g = this.toks[id] = this.token(pl, id); g.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(.1)'; this.layer.appendChild(g); g.getBoundingClientRect(); }
+        if (n > 1) { k = n > 2 ? .6 : .72; const a = j / n * 2 * Math.PI - Math.PI / 2 - (n === 2 ? Math.PI / 4 : 0), r = 25; x += Math.cos(a) * r; y += Math.sin(a) * r; }
+        if (!g) { g = this.toks[p] = this.token(pl, p); g.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(.1)'; this.layer.appendChild(g); g.getBoundingClientRect(); }
         g.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + k + ')';
         g.dataset.pos = t.pos;
-        g.classList.toggle('can', !!can && can.indexOf(id) >= 0);
+        g.classList.toggle('can', !!can && can.indexOf(p) >= 0);
         g.classList.toggle('stuck', !!t.stuck);
-      }));
+      });
       for (const id in this.toks) if (!live[id]) { this.toks[id].remove(); delete this.toks[id]; }
       if (can && can.length) Object.values(this.toks).forEach(g => { if (g.classList.contains('can')) this.layer.appendChild(g); });
     }
-    token(pl, id) {
-      const g = el('g', { class: 'tok', 'data-id': id }), b = el('g', { class: 'bob' }, g);
+    token(pl, p) {
+      const g = el('g', { class: 'tok', 'data-p': p }), b = el('g', { class: 'bob' }, g);
       el('circle', { r: 42, class: 'pulse' }, b);
       el('ellipse', { cy: 7, rx: 35, ry: 35, class: 'shade' }, b);
       el('circle', { r: 35, class: 'rim' }, b);
@@ -177,7 +177,7 @@
       return g;
     }
     speed(ms) { this.svg.style.setProperty('--fly', ms + 'ms'); }
-    hop(p, i) { const g = this.toks[p + '.' + i]; if (g) { this.layer.appendChild(g); const b = g.firstChild; b.classList.remove('hop'); b.getBoundingClientRect(); b.classList.add('hop'); } }
+    hop(p) { const g = this.toks[p]; if (g) { this.layer.appendChild(g); const b = g.firstChild; b.classList.remove('hop'); b.getBoundingClientRect(); b.classList.add('hop'); } }
   }
   self.BoardView = { Board, LOOKS, icon };
 })();

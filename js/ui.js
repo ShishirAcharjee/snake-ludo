@@ -22,8 +22,8 @@
     roam: ['চলন্ত সাপ', 'এর মুখে পড়লেও লেজের ঘরে নেমে যাবে। এই সাপ প্রতি ৩ রাউন্ড পর পর নতুন জায়গায় চলে যায়। এর বিরুদ্ধে তলোয়ার কাজ করে না।'],
     balloon: ['বেলুন', 'বেলুনে চড়ে তীর চিহ্নের ঘরে উঠে যাবে।'],
     croc: ['কুমির', 'কুমির পাশাপাশি ৩টি ঘর জুড়ে থাকে। যেকোনোটিতে পড়লে কামড় দিয়ে অনেক পেছনে পাঠিয়ে দেবে। তলোয়ার থাকলে বেঁচে যাবে।'],
-    sword: ['তলোয়ার', 'একটি তলোয়ার পাবে। যত খুশি তলোয়ার জমাতে পারবে, তোমার সব গুটিই তা ব্যবহার করতে পারবে। প্রতিটি তলোয়ার একবার কুমির বা সাপের হাত থেকে বাঁচাবে, তবে চলন্ত সাপের হাত থেকে নয়।'],
-    curse: ['অভিশাপ', '৪০ নম্বর ঘরে পড়লে অন্য একজন খেলোয়াড়কে বেছে নেবে। তার সবচেয়ে এগিয়ে থাকা গুটি ২০ ঘর পিছিয়ে যাবে।'],
+    sword: ['তলোয়ার', 'একটি তলোয়ার পাবে। যত খুশি তলোয়ার জমাতে পারবে। প্রতিটি তলোয়ার একবার কুমির বা সাপের হাত থেকে বাঁচাবে, তবে চলন্ত সাপের হাত থেকে নয়।'],
+    curse: ['অভিশাপ', '৪০ নম্বর ঘরে পড়লে অন্য একজন খেলোয়াড়কে বেছে নেবে। তার গুটি ২০ ঘর পিছিয়ে যাবে।'],
     sand: ['চোরাবালি', 'চোরাবালিতে আটকে যাবে। বিজোড় সংখ্যা (১, ৩ বা ৫) উঠলে তবেই ছাড়া পাবে।'],
     hole: ['ব্ল্যাক হোল', 'পেছনের যেকোনো একটি ঘরে টেনে নিয়ে যাবে।'],
     star: ['লাকি স্টার', 'আরও একবার ডাইস চালার সুযোগ পাবে।'],
@@ -129,9 +129,8 @@
     const host = room && room.isHost, ul = $('seats'); ul.textContent = '';
     lobby.seats.forEach((s, i) => ul.append(h('li', {}, face(s), s.name, h('span', { className: 'kind' }, mine(i) && s.kind !== 'local' ? 'You' : KIND[s.kind]),
       host && i > 0 && h('button', { type: 'button', 'aria-label': 'Remove ' + s.name, onclick: () => room.remove(i) }, '×'))));
-    document.querySelectorAll('[name=tokens]').forEach(r => { r.checked = +r.value === lobby.opts.tokens; });
     document.querySelectorAll('[name=capture]').forEach(r => { r.checked = !!+r.value === !!lobby.opts.capture; });
-    $('optTokens').disabled = $('optCapture').disabled = !host;
+    $('optCapture').disabled = !host;
     const n = lobby.seats.length;
     $('start').disabled = n < 2; $('addBot').disabled = $('addLocal').disabled = n >= R.MAX;
     $('startNote').textContent = host ? (n < 2 ? 'Invite a friend or add a computer player.' : '') : 'Waiting for ' + lobby.seats[0].name + ' to start the game…';
@@ -139,7 +138,6 @@
   $('addBot').onclick = () => room.addBot();
   $('addLocal').onclick = () => { const n = prompt('Name of the player sharing this device:'); if (n !== null) room.addLocal(n); };
   $('start').onclick = () => room.start();
-  document.querySelectorAll('[name=tokens]').forEach(r => { r.onchange = () => room.setOpts({ tokens: +r.value }); });
   document.querySelectorAll('[name=capture]').forEach(r => { r.onchange = () => room.setOpts({ capture: !!+r.value }); });
   $('share').onclick = async () => {
     const url = location.href.split('#')[0] + '#' + lobby.code, b = $('share');
@@ -198,7 +196,7 @@
   const PLACE = ['', '1st', '2nd', '3rd', '4th'];
   const GOOD = { curse: 1, sword: 1, balloon: 1, star: 1, boost: 1 };
   async function show1(e, me) {
-    const P = e.p != null ? V.players[e.p] : null, T = P && e.t != null ? P.tokens[e.t] : null;
+    const P = e.p != null ? V.players[e.p] : null, T = P && P.token;
     const tell = (a, b) => { $('status').textContent = a; $('sub').textContent = b || ''; };
     switch (e.e) {
       case 'roll':
@@ -206,14 +204,21 @@
         SFX.roll(); drawDie(1 + Math.floor(Math.random() * 6), 'tumble'); await wait(450); if (me !== run) return;
         drawDie(e.d, 'shown'); tell(P.name + ' rolled ' + e.d); await wait(400); break;
       case 'walk':
-        board.speed(calmMotion ? 1 : 150); board.arriving = e.p + '.' + e.t;
-        for (let n = e.from + 1; n <= e.to; n++) { T.pos = n; board.place(V); board.hop(e.p, e.t); SFX.step(); await wait(180); if (me !== run) return; }
-        break;
-      case 'out': T.pos = 1; board.speed(300); board.place(V); SFX.good(); drawPlayers(); tell(P.name + ' brings a token out!'); await wait(550); break;
-      case 'fly': { const ms = calmMotion ? 60 : FLY[e.how]; board.speed(ms); T.pos = e.to; board.place(V); await wait(ms + 120); break; }
+        board.speed(calmMotion ? 1 : 150); board.arriving = e.p;
+        for (let n = e.from + 1; n <= e.to; n++) { T.pos = n; board.place(V); board.hop(e.p); SFX.step(); await wait(180); if (me !== run) return; }
+        drawPlayers(); break;
+      case 'out': T.pos = 1; board.speed(300); board.place(V); SFX.good(); drawPlayers(); tell(P.name + ' is on the board!'); await wait(550); break;
+      case 'fly': { const ms = calmMotion ? 60 : FLY[e.how]; board.speed(ms); T.pos = e.to; board.place(V); drawPlayers(); await wait(ms + 120); break; }
       case 'card': SFX[GOOD[e.type] ? 'good' : 'bad'](); tell(P.name + ': ' + E.CELLS[e.type].name, e.text); await label(BN[e.type][0], e.type, BN[e.type][1], 2100); break;
       case 'capture': SFX.bad(); T.pos = 0; T.stuck = false; board.place(V); drawPlayers(); tell(e.text, 'Back to the start.'); await wait(1400); break;
-      case 'home': SFX.good(); drawPlayers(); tell(e.text); await wait(900); board.arriving = ''; board.place(V); break;
+      case 'dodge':
+        SFX.good(); tell(P.name + ' is safe from the snake!', 'A 6 gives another roll, so it doesn’t count.');
+        await label(BN[e.type][0], e.type, '৬ উঠেছে, তাই সাপ কিছু করবে না! আরও একবার ডাইস চালো।', 2100); break;
+      case 'sixes': {
+        SFX.bad(); tell(P.name + ' rolled three 6s in a row!', 'Back to the start.');
+        await label('পরপর তিনটি ৬!', h('div', { className: 'three' }, dieFace(6, P), dieFace(6, P), dieFace(6, P)), P.name + ' একেবারে শুরুতে ফিরে গেল!', 2700, 'sixes'); if (me !== run) return;
+        T.pos = 0; T.stuck = false; board.place(V); drawPlayers(); await wait(500); break;
+      }
       case 'say': tell(e.text); await wait(1000); break;
       case 'stick': T.stuck = true; board.place(V); break;
       case 'arm': P.swords = e.n; drawPlayers(); break;
@@ -229,7 +234,7 @@
         const n = (e.from - e.to).toLocaleString('bn-BD');
         SFX.curse(); tell(V.players[e.by].name + ' curses ' + P.name + '!', 'Back from ' + e.from + ' to ' + e.to + '.');
         await label(BN.curse[0], 'curse', P.name + ' ' + n + ' ঘর পিছিয়ে গেল!', 2100); if (me !== run) return;
-        const ms = calmMotion ? 60 : 900; board.speed(ms); T.pos = e.to; T.stuck = false; board.place(V); await wait(ms + 120); break;
+        const ms = calmMotion ? 60 : 900; board.speed(ms); T.pos = e.to; T.stuck = false; board.place(V); drawPlayers(); await wait(ms + 120); break;
       }
       case 'roam':
         tell('The moving snake is on the move!', 'Now on ' + e.head + ', down to ' + e.to + '.'); SFX.hiss(); board.vanish(); await wait(500); if (me !== run) return;
@@ -238,7 +243,7 @@
       case 'turn': V.cur = e.p; drawPlayers(); if (mine(e.p)) SFX.turn(); break;
       case 'finish':
         SFX.win(); V.ranks = (V.ranks || []).concat(e.p); drawPlayers(); tell(P.name + ' finishes ' + PLACE[e.place] + '!');
-        await label(PLACE[e.place] + ' place!', face(P, 'big'), P.name, 2200); break;
+        await label(PLACE[e.place] + ' place!', face(P, 'big'), P.name, 2200); board.arriving = -1; board.place(V); break;
     }
   }
   async function label(title, pic, text, ms, cls) {
@@ -256,19 +261,23 @@
     const ul = $('players'); ul.textContent = '';
     V.players.forEach((p, i) => {
       const s = lobby && lobby.seats[i], off = !!s && !s.online, pips = h('span', { className: 'pips' });
-      const home = p.tokens.filter(t => t.pos === E.GOAL).length;
       const rank = (V.ranks || []).indexOf(i);
-      if (rank >= 0) pips.append(h('strong', {}, PLACE[rank + 1])); else if (off) pips.append('away'); else p.tokens.slice().sort((a, b) => b.pos - a.pos).forEach(t => pips.append(h('i', { className: t.pos === E.GOAL ? 'home' : t.pos ? 'out' : '' })));
-      ul.append(h('li', { className: (i === V.cur ? 'now' : '') + (p.swords && rank < 0 ? ' armed' : '') + (off ? ' off' : ''), style: '--c:' + color(i), 'aria-label': p.name + ', ' + home + ' of ' + p.tokens.length + ' home' + (p.swords ? ', ' + p.swords + (p.swords > 1 ? ' swords' : ' sword') : '') + (rank >= 0 ? ', finished ' + PLACE[rank + 1] : '') + (off ? ', away' : '') },
-        h('b', {}, s && mine(i) && s.kind !== 'local' ? 'You' : p.name), pips, p.swords && rank < 0 ? h('span', { className: 'swords' }, icon('sword', 13), String(p.swords)) : null));
+      if (rank >= 0) pips.append(h('strong', {}, PLACE[rank + 1])); else if (off) pips.append('away'); else pips.append(h('i', { className: p.token.pos ? 'out' : '' }), String(p.token.pos || (p.swords ? '' : 'Start')));
+      if (p.swords && rank < 0) pips.append(h('span', { className: 'swords' }, icon('sword', 12), String(p.swords)));
+      ul.append(h('li', { className: (i === V.cur ? 'now' : '') + (off ? ' off' : ''), style: '--c:' + color(i), 'aria-label': p.name + ', ' + (p.token.pos ? 'on ' + p.token.pos : 'at the start') + (p.swords ? ', ' + p.swords + (p.swords > 1 ? ' swords' : ' sword') : '') + (rank >= 0 ? ', finished ' + PLACE[rank + 1] : '') + (off ? ', away' : '') },
+        h('b', {}, s && mine(i) && s.kind !== 'local' ? 'You' : p.name), pips));
     });
   }
   const PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
   let lastDie = 6;
-  function drawDie(n, cls) {
-    const b = $('die'), d = h('span', { className: 'd6 l' + V.players[V.cur].look, style: '--c:' + color(V.cur) });
+  function dieFace(n, p) {
+    const d = h('span', { className: 'd6 l' + p.look, style: '--c:' + LOOKS[p.look].color });
     for (let i = 0; i < 9; i++) d.append(h('i', { className: PIPS[n].indexOf(i) >= 0 ? 'on' : '' }));
-    lastDie = n; b.textContent = ''; b.className = cls || ''; b.append(d);
+    return d;
+  }
+  function drawDie(n, cls) {
+    const b = $('die');
+    lastDie = n; b.textContent = ''; b.className = cls || ''; b.append(dieFace(n, V.players[V.cur]));
   }
   const act = a => { if (sent || playing) return; sent = true; clearInterval(clock); room.mine(a); if (sent) drawDock(); setTimeout(() => { if (sent && !playing && V) { sent = false; drawDock(); } }, 4000); };
 
@@ -281,24 +290,15 @@
       const who = lobby && lobby.mine.length > 1 ? P.name + ', ' : '', up = s => (who ? who + s : s[0].toUpperCase() + s.slice(1));
       let title = P.name + '’s turn', sub = '';
       if (V.phase === 'over') title = 'Game over';
-      else if (ready) { title = up('your turn!'); sub = V.tries ? 'No 6 yet. Try ' + (V.tries + 1) + ' of ' + E.TRIES : 'Tap the dice to roll'; }
-      else if (my && V.phase === 'curse') {
+      else if (ready) { title = up('your turn!'); sub = V.tries ? 'No 6 yet. Try ' + (V.tries + 1) + ' of ' + E.TRIES : V.sixes === 2 ? 'Two 6s! One more sends you back' : 'Tap the dice to roll'; }
+      else if (my) {
         title = up('curse someone'); sub = 'Who gets the curse?';
         const cast = p => act({ a: 'curse', p: p });
         E.victims(V, me).forEach(v => {
-          const o = V.players[v.p]; can.push(v.p + '.' + v.t);
+          const o = V.players[v.p]; can.push(v.p);
           ch.append(h('button', { type: 'button', className: 'pick victim', style: '--c:' + color(v.p), onclick: () => cast(v.p), 'aria-label': 'Curse ' + o.name + ': from ' + v.from + ' to ' + v.to }, face(o), v.from + '→' + v.to));
         });
-        board.onToken = id => cast(+id.split('.')[0]);
-      } else if (my) {
-        title = up('pick a token'); const seen = {};
-        E.movable(V, me, V.die).forEach(i => {
-          const t = P.tokens[i]; if (t.pos) can.push(me + '.' + i);
-          const key = t.pos + (t.stuck ? 'q' : ''); if (seen[key]) return; seen[key] = 1;
-          const to = t.pos ? Math.min(E.GOAL, t.pos + V.die) : 1, c = V.cells[to];
-          ch.append(h('button', { type: 'button', className: 'pick', onclick: () => act({ a: 'move', t: i }), 'aria-label': t.pos ? 'Move from ' + t.pos + ' to ' + to + (c ? ', ' + E.CELLS[c.t].name : '') : 'Bring a token out' }, h('span', {}, t.pos ? t.pos + '→' + (to === E.GOAL ? '100' : to) : 'New'), t.pos && c ? icon(c.t, 18) : null));
-        });
-        board.onToken = id => act({ a: 'move', t: +id.split('.')[1] });
+        board.onToken = cast;
       }
       drawDie(V.die || lastDie, V.die ? 'shown' : '');
       $('status').textContent = title; $('sub').textContent = sub;

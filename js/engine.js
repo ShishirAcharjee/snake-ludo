@@ -6,7 +6,8 @@
   const GOAL = 100;
   const CURSE = 40, CURSE_BACK = 20;   // the curse cell, and how far it sends a rival back
   const ROAM_ROUNDS = 3;               // the moving snake moves after this many rounds
-  const TRIES = 2;   // rolls you get per turn while none of your tokens are out
+  const SIXES = 3;   // this many 6s in a row send you back to the start
+  const TRIES = 2;   // rolls you get per turn while your token is not out
 
   // Cell 1 is bottom-left; rows run back and forth up to 100 at top-left.
   const PATH = [null];
@@ -106,9 +107,9 @@
   function create(players, opts, rng) {
     rng = rng || random;
     const S = {
-      opts: { tokens: opts.tokens, capture: !!opts.capture }, cells: makeBoard(),
-      players: players.map(p => ({ name: p.name, look: p.look, skip: false, swords: 0, tokens: Array.from({ length: opts.tokens }, () => ({ pos: 0, stuck: false })) })),
-      cur: int(rng, 0, players.length - 1), turn: 0, phase: 'roll', die: 0, tries: 0, again: false, ranks: [], rounds: 0
+      opts: { capture: !!opts.capture }, cells: makeBoard(),
+      players: players.map(p => ({ name: p.name, look: p.look, skip: false, swords: 0, token: { pos: 0, stuck: false } })),
+      cur: int(rng, 0, players.length - 1), turn: 0, phase: 'roll', die: 0, tries: 0, sixes: 0, again: false, ranks: [], rounds: 0
     };
     S.first = S.cur;   // a round is over each time the turn comes back to this player
     // Safe zones only mean something when tokens can be captured.
@@ -116,12 +117,11 @@
     begin(S);
     return S;
   }
-  function begin(S) { S.turn++; S.phase = 'roll'; S.die = 0; S.tries = 0; S.again = false; }
+  function begin(S) { S.turn++; S.phase = 'roll'; S.die = 0; S.tries = S.sixes = 0; S.again = false; }
 
-  const done = pl => pl.tokens.every(t => t.pos === GOAL);
+  const done = pl => pl.token.pos === GOAL;
   // Reaching 100 takes an exact roll; anything higher is not a move.
   const canMove = (t, d) => (t.pos === 0 ? d === 6 : t.pos < GOAL && t.pos + d <= GOAL && (!t.stuck || d % 2 === 1));
-  const movable = (S, p, d) => S.players[p].tokens.map((t, i) => (canMove(t, d) ? i : -1)).filter(i => i >= 0);
   const isSafe = (S, n) => n === 1 || (!!S.cells[n] && S.cells[n].t === 'safe');
 
   // Returns a list of events for the screens to play, or null if the action is not allowed.
@@ -130,29 +130,26 @@
     const G = { S: S, rng: rng || random, ev: [] };
     if (a.a === 'roll' && S.phase === 'roll') roll(G);
     else if (a.a === 'curse' && S.phase === 'curse' && victims(S, p).some(v => v.p === a.p)) { curse(G, a.p); finish(G); }
-    else if (a.a === 'move' && S.phase === 'move' && movable(S, p, S.die).indexOf(a.t) >= 0) move(G, a.t);
     else return null;
     return G.ev;
   }
   const say = (G, text) => G.ev.push({ e: 'say', p: G.S.cur, text: text });
 
   function roll(G) {
-    const S = G.S, p = S.cur, me = S.players[p], d = S.die = int(G.rng, 1, 6);
+    const S = G.S, p = S.cur, t = S.players[p].token, d = S.die = int(G.rng, 1, 6);
     G.ev.push({ e: 'roll', p: p, d: d });
     S.again = d === 6;
-    const m = movable(S, p, d);
-    if (!m.length) {
-      if (me.tokens.every(t => t.pos === 0 || t.pos === GOAL) && ++S.tries < TRIES) {
-        G.ev.push({ e: 'again', p: p });   // still in the roll phase: try again
-        return;
-      }
-      const near = me.tokens.filter(t => t.pos > 0 && t.pos < GOAL && t.pos + d > GOAL).map(t => GOAL - t.pos);
-      say(G, near.length ? 'Too high! ' + Math.max(...near) + (Math.max(...near) > 1 ? ' or less' : '') + ' needed.' : me.tokens.some(t => t.stuck) ? 'Stuck! An odd number gets you out.' : 'No 6 this time.');
+    S.sixes = S.again ? S.sixes + 1 : 0;
+    if (S.sixes === SIXES) {
+      t.pos = 0; t.stuck = S.again = false;
+      G.ev.push({ e: 'sixes', p: p });
       return finish(G);
     }
-    // Only one real choice: play it straight away.
-    if (m.every(i => me.tokens[i].pos === me.tokens[m[0]].pos && me.tokens[i].stuck === me.tokens[m[0]].stuck)) return move(G, m[0]);
-    S.phase = 'move';
+    if (canMove(t, d)) return move(G);
+    if (t.pos === 0 && ++S.tries < TRIES) { G.ev.push({ e: 'again', p: p }); return; }   // still in the roll phase: try again
+    const need = GOAL - t.pos;
+    say(G, t.pos === 0 ? 'No 6 this time.' : t.stuck && d % 2 === 0 ? 'Stuck! An odd number gets you out.' : 'Too high! ' + need + (need > 1 ? ' or less' : '') + ' needed.');
+    finish(G);
   }
 
   // A random plain cell between min and max steps back.
@@ -161,50 +158,45 @@
     return o.length ? pick(G.rng, o) : 1;
   }
 
-  // Who can be cursed: for each rival, their front token on the board.
+  // Who can be cursed: every rival on the board.
   function victims(S, p) {
     const o = [];
-    S.players.forEach((pl, k) => {
-      let t = -1;
-      pl.tokens.forEach((x, i) => { if (x.pos > 1 && x.pos < GOAL && (t < 0 || x.pos > pl.tokens[t].pos)) t = i; });
-      if (k !== p && t >= 0) o.push({ p: k, t: t, from: pl.tokens[t].pos, to: Math.max(1, pl.tokens[t].pos - CURSE_BACK) });
-    });
+    S.players.forEach((pl, k) => { const n = pl.token.pos; if (k !== p && n > 1 && n < GOAL) o.push({ p: k, from: n, to: Math.max(1, n - CURSE_BACK) }); });
     return o;
   }
   // The cell a cursed token lands on has no effect.
   function curse(G, k) {
-    const v = victims(G.S, G.S.cur).find(x => x.p === k), t = G.S.players[k].tokens[v.t];
+    const v = victims(G.S, G.S.cur).find(x => x.p === k), t = G.S.players[k].token;
     t.pos = v.to; t.stuck = false;
-    G.ev.push({ e: 'curse', p: k, t: v.t, by: G.S.cur, from: v.from, to: v.to });
+    G.ev.push({ e: 'curse', p: k, by: G.S.cur, from: v.from, to: v.to });
   }
 
-  function move(G, i) {
-    const S = G.S, p = S.cur, me = S.players[p], t = me.tokens[i];
-    const card = (type, text) => G.ev.push({ e: 'card', type: type, p: p, t: i, text: text });
-    const fly = (to, how) => { t.pos = to; G.ev.push({ e: 'fly', p: p, t: i, to: to, how: how }); };
+  function move(G) {
+    const S = G.S, p = S.cur, me = S.players[p], t = me.token;
+    const card = (type, text) => G.ev.push({ e: 'card', type: type, p: p, text: text });
+    const fly = (to, how) => { t.pos = to; G.ev.push({ e: 'fly', p: p, to: to, how: how }); };
     if (t.pos === 0) {
-      t.pos = 1; G.ev.push({ e: 'out', p: p, t: i });
+      t.pos = 1; G.ev.push({ e: 'out', p: p });
       return finish(G);
     }
-    if (t.stuck) { t.stuck = false; G.ev.push({ e: 'free', p: p, t: i, text: me.name + ' is out of the quicksand!' }); }
+    if (t.stuck) { t.stuck = false; G.ev.push({ e: 'free', p: p, text: me.name + ' is out of the quicksand!' }); }
     const from = t.pos;
     t.pos = from + S.die;
-    G.ev.push({ e: 'walk', p: p, t: i, from: from, to: t.pos });
+    G.ev.push({ e: 'walk', p: p, from: from, to: t.pos });
     if (t.pos === GOAL) {
-      G.ev.push({ e: 'home', p: p, t: i, text: me.name + ' got a token home!' });
-      if (done(me)) {
-        S.ranks.push(p); S.again = false;
-        G.ev.push({ e: 'finish', p: p, place: S.ranks.length });
-        const left = S.players.map((x, k) => k).filter(k => !done(S.players[k]));
-        // Everyone else plays on; the game ends when only one player is still out there.
-        if (left.length === 1) { S.ranks.push(left[0]); S.phase = 'over'; G.ev.push({ e: 'over' }); return; }
-      }
+      S.ranks.push(p); S.again = false;
+      G.ev.push({ e: 'finish', p: p, place: S.ranks.length });
+      const left = S.players.map((x, k) => k).filter(k => !done(S.players[k]));
+      // Everyone else plays on; the game ends when only one player is still out there.
+      if (left.length === 1) { S.ranks.push(left[0]); S.phase = 'over'; G.ev.push({ e: 'over' }); return; }
       return finish(G);
     }
     const c = S.cells[t.pos];
     if (c) {
+      // A snake does nothing to someone who got there with a 6: they still have another roll.
+      if ((c.t === 'snake' || c.t === 'roam') && S.die === 6) G.ev.push({ e: 'dodge', p: p, type: c.t });
       // A sword is used up by itself on a crocodile or an ordinary snake. The moving snake is too quick for it.
-      if ((c.t === 'snake' || c.t === 'croc') && me.swords) { me.swords--; G.ev.push({ e: 'fight', p: p, t: i, foe: c.t, win: true, left: me.swords }); }
+      else if ((c.t === 'snake' || c.t === 'croc') && me.swords) { me.swords--; G.ev.push({ e: 'fight', p: p, foe: c.t, win: true, left: me.swords }); }
       else if (c.t === 'snake' || c.t === 'roam') { card(c.t, 'Down to ' + c.to + '!'); fly(c.to, 'slide'); }
       else if (c.t === 'balloon') { card('balloon', 'Up to ' + c.to + '!'); fly(c.to, 'float'); }
       else if (c.t === 'boost') { card('boost', '3 cells forward!'); fly(t.pos + 3, 'dash'); }
@@ -213,19 +205,18 @@
         const to = behind(G, t.pos, 5, 30);
         card('hole', 'Pulled back to ' + to + '!'); fly(to, 'warp');
       } else if (c.t === 'star') { S.again = true; card('star', 'Roll again!'); }
-      else if (c.t === 'sand') { t.stuck = true; card('sand', 'Roll an odd number to get out.'); G.ev.push({ e: 'stick', p: p, t: i }); }
+      else if (c.t === 'sand') { t.stuck = true; card('sand', 'Roll an odd number to get out.'); G.ev.push({ e: 'stick', p: p }); }
       else if (c.t === 'sword') { me.swords++; G.ev.push({ e: 'arm', p: p, n: me.swords }); card('sword', me.swords > 1 ? 'That makes ' + me.swords + ' swords.' : 'Ready for a fight!'); }
       else if (c.t === 'croc') {
-        const to = behind(G, t.pos, 25, 40); G.ev.push({ e: 'fight', p: p, t: i, foe: 'croc', win: false, to: to }); fly(to, 'throw');
+        const to = behind(G, t.pos, 25, 40); G.ev.push({ e: 'fight', p: p, foe: 'croc', win: false, to: to }); fly(to, 'throw');
       }
       else if (c.t === 'bomb') { me.skip = true; card('bomb', me.name + ' misses the next turn!'); }
     }
     if (S.opts.capture && !isSafe(S, t.pos)) S.players.forEach((pl, pi) => {
-      if (pi !== p) pl.tokens.forEach((o, oi) => {
-        if (o.pos !== t.pos) return;
-        o.pos = 0; o.stuck = false;
-        G.ev.push({ e: 'capture', p: pi, t: oi, by: p, text: me.name + ' captured ' + pl.name + '!' });
-      });
+      const o = pl.token;
+      if (pi === p || o.pos !== t.pos) return;
+      o.pos = 0; o.stuck = false;
+      G.ev.push({ e: 'capture', p: pi, by: p, text: me.name + ' captured ' + pl.name + '!' });
     });
     if (c && c.t === 'curse') {
       const v = victims(S, p);
@@ -239,7 +230,7 @@
     const S = G.S, from = Object.keys(S.cells).map(Number).find(n => S.cells[n].t === 'roam');
     if (!from) return;
     const old = S.cells[from], busy = [from]; delete S.cells[from];
-    S.players.forEach(pl => pl.tokens.forEach(t => busy.push(t.pos)));   // it never appears right on top of a token
+    S.players.forEach(pl => busy.push(pl.token.pos));   // it never appears right on top of a token
     const all = lairs(S.cells, busy);
     if (!all.length) { S.cells[from] = old; return; }
     const r = pick(G.rng, all), to = pick(G.rng, r.tails);
@@ -264,26 +255,10 @@
   }
 
   /* ---------- computer player (also stands in for people who drop out) ---------- */
-  function rate(S, p, i) {
-    const t = S.players[p].tokens[i], armed = S.players[p].swords;
-    if (t.pos === 0) return 12;
-    const to = t.pos + S.die, c = S.cells[to];
-    if (to >= GOAL) return 40;
-    let v = t.pos / 25 + (t.stuck ? 8 : 0) - (isSafe(S, t.pos) ? 2 : 0);
-    const beats = armed && c && (c.t === 'snake' || c.t === 'croc');
-    if (beats) v -= 3; else if (c) v += c.to ? c.to - to : { star: 7, safe: 5, boost: 3, curse: victims(S, p).length ? 15 : 0, sand: -6, hole: -16, bomb: -8, sword: armed > 2 ? 3 : 9, croc: -32 }[c.t];
-    const end = c && c.to && !beats ? c.to : c && c.t === 'boost' ? to + 3 : to;
-    if (S.opts.capture && !isSafe(S, end) && !(c && (c.t === 'hole' || (c.t === 'croc' && !beats)))) S.players.forEach((pl, pi) => { if (pi !== p) pl.tokens.forEach(o => { if (o.pos === end) v += 8 + end / 5; }); });
-    return v;
-  }
   function bot(S, p) {
-    if (S.phase === 'curse') {
-      const sum = k => S.players[k].tokens.reduce((s, t) => s + t.pos, 0);
-      return { a: 'curse', p: victims(S, p).sort((a, b) => sum(b.p) - sum(a.p))[0].p };   // whoever is furthest ahead
-    }
-    if (S.phase !== 'move') return { a: 'roll' };
-    return { a: 'move', t: movable(S, p, S.die).sort((a, b) => rate(S, p, b) - rate(S, p, a))[0] };
+    if (S.phase === 'curse') return { a: 'curse', p: victims(S, p).sort((a, b) => b.from - a.from)[0].p };   // whoever is furthest ahead
+    return { a: 'roll' };
   }
-  const API = { GOAL, TRIES, PATH, CELLS, create, act, bot, movable, victims, clearOf, DANGER, isSafe, random };
+  const API = { GOAL, TRIES, PATH, CELLS, create, act, bot, victims, clearOf, DANGER, isSafe, random };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Engine = API;
 })(typeof self !== 'undefined' ? self : globalThis);

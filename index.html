@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-512.png">
-<link rel="stylesheet" href="css/style.css?v=10">
+<link rel="stylesheet" href="css/style.css?v=11">
 </head>
 <body>
 <noscript>Snake Ludo needs JavaScript to run.</noscript>
@@ -33,10 +33,12 @@
   <section class="card learn" lang="bn">
     <h2>খেলার নিয়ম</h2>
     <ul class="how rules">
-      <li>ডাইসে <b>৬</b> উঠলে একটি গুটি বের হবে, আর আরও একবার ডাইস চালতে পারবে।</li>
-      <li>কোনো গুটি বাইরে না থাকলে ৬ তোলার জন্য প্রতি দানে <b>২</b> বার সুযোগ পাবে।</li>
+      <li>ডাইসে <b>৬</b> উঠলে তোমার গুটি বের হবে, আর আরও একবার ডাইস চালতে পারবে।</li>
+      <li>গুটি বাইরে না থাকলে ৬ তোলার জন্য প্রতি দানে <b>২</b> বার সুযোগ পাবে।</li>
       <li>গুটি বাইরে থাকলে প্রতি দানে একবার ডাইস চালবে।</li>
-      <li>সবার আগে সব গুটি <b>১০০</b> নম্বর ঘরে নিতে পারলে প্রথম!</li>
+      <li>সবার আগে গুটি <b>১০০</b> নম্বর ঘরে নিতে পারলে প্রথম!</li>
+      <li>পরপর <b>তিনবার ৬</b> উঠলে গুটি একেবারে শুরুতে ফিরে যাবে।</li>
+      <li>৬ উঠে সাপের মুখে পড়লে সাপ কিছু করবে না, কারণ আরও একবার ডাইস চালা বাকি আছে।</li>
       <li>১০০-তে পৌঁছাতে ঠিক সংখ্যাটি লাগবে। যেমন ৯৭ নম্বর ঘরে থাকলে ৩ উঠলে পৌঁছাবে, ৩-এর বেশি উঠলে চাল দেওয়া যাবে না।</li>
       <li>কেউ জিতলেও খেলা থামবে না। শুধু একজন বাকি থাকা পর্যন্ত অন্যরা খেলতে থাকবে।</li>
       <li>গুটি কাটা চালু থাকলে প্রতিপক্ষের গুটির ঘরে পড়লে সেই গুটি শুরুতে ফিরে যাবে।</li>
@@ -63,11 +65,6 @@
     </div>
   </div>
   <div class="card">
-    <fieldset id="optTokens"><legend>Tokens each</legend>
-      <label><input type="radio" name="tokens" value="1"><span>1<small>Quick</small></span></label>
-      <label><input type="radio" name="tokens" value="2"><span>2<small>Medium</small></span></label>
-      <label><input type="radio" name="tokens" value="4"><span>4<small>Full game</small></span></label>
-    </fieldset>
     <fieldset id="optCapture" class="two"><legend>Capture rivals</legend>
       <label><input type="radio" name="capture" value="0"><span>Off<small>Everyone is safe</small></span></label>
       <label><input type="radio" name="capture" value="1"><span>On<small>Land on a rival to send them back</small></span></label>
@@ -120,13 +117,13 @@
 </div></dialog>
 <dialog id="over"><div class="dlg"></div></dialog>
 
-<script src="js/config.js?v=10"></script>
+<script src="js/config.js?v=11"></script>
 <script src="js/peerjs.min.js"></script>
-<script src="js/icons.js?v=10"></script>
-<script src="js/engine.js?v=10"></script>
-<script src="js/room.js?v=10"></script>
-<script src="js/board.js?v=10"></script>
-<script src="js/scene.js?v=10"></script>
-<script src="js/ui.js?v=10"></script>
+<script src="js/icons.js?v=11"></script>
+<script src="js/engine.js?v=11"></script>
+<script src="js/room.js?v=11"></script>
+<script src="js/board.js?v=11"></script>
+<script src="js/scene.js?v=11"></script>
+<script src="js/ui.js?v=11"></script>
 </body>
 </html>
