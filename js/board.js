@@ -50,7 +50,7 @@
   class Board {
     constructor(svg) {
       this.svg = svg; svg.setAttribute('viewBox', '0 0 1000 1000'); this.last = null;
-      this.toks = {}; this.key = ''; this.arriving = '';
+      this.toks = {}; this.key = ''; this.arriving = ''; this.whose = -1;
       svg.addEventListener('click', e => {
         const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 10, y = (e.clientY - r.top) / r.height * 10;
         const t = e.target.closest('.tok.can'), id = g => this.onToken(+g.dataset.p);
@@ -284,16 +284,20 @@
         if (!g) { g = this.toks[p] = this.token(pl, p); g.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(.1)'; this.layer.appendChild(g); g.getBoundingClientRect(); }
         g.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + k + ')';
         g.dataset.pos = t.pos;
+        g.classList.toggle('here', p === this.whose); g.classList.toggle('top', E.PATH[t.pos].y === 0);
         g.classList.toggle('can', !!can && can.indexOf(p) >= 0);
         g.classList.toggle('stuck', !!t.stuck); g.dataset.guard = t.guard || 0; g.dataset.fx = t.fx || '';
       });
       for (const id in this.toks) if (!live[id]) { this.toks[id].remove(); delete this.toks[id]; }
+      if (this.toks[this.whose] && this.layer.lastChild !== this.toks[this.whose]) this.layer.appendChild(this.toks[this.whose]);
       if (can && can.length) Object.values(this.toks).forEach(g => { if (g.classList.contains('can')) this.layer.appendChild(g); });
     }
     token(pl, p) {
       const g = el('g', { class: 'tok', 'data-p': p }), b = el('g', { class: 'bob' }, g);
       const light = el('g', { class: 'light' }, b); el('circle', { r: 58, class: 'glow' }, light); el('path', { d: RAYS, class: 'rays' }, light);
       el('circle', { r: 42, class: 'pulse' }, b);
+      // Points out the token of the player on this device whose turn it is. Only the Android app shows it.
+      const find = el('g', { class: 'finder' }, b); el('circle', { r: 47, class: 'ring1' }, find); el('circle', { r: 47, class: 'ring2' }, find); el('path', { d: 'M-27 -104H27L0 -60Z', class: 'point' }, el('g', {}, find));
       el('g', { class: 'ride' }, b).innerHTML = self.ALIENS.RIDE;
       el('ellipse', { cy: 7, rx: 35, ry: 35, class: 'shade' }, b);
       el('circle', { r: 35, class: 'rim' }, b);
@@ -305,6 +309,7 @@
       el('g', { class: 'baby', transform: 'translate(2 -24) scale(.5)' }, b).innerHTML = '<path d="M-24 6Q-34 14 -38 24M24 6Q34 14 38 24" fill="none" stroke="#3d1673" stroke-width="7" stroke-linecap="round"/><path d="M-26 14Q-32 -30 0 -32Q32 -30 26 14Q0 26 -26 14Z" fill="#c49bff" stroke="#3d1673" stroke-width="5"/><circle cx="-10" cy="-8" r="8" fill="#fff"/><circle cx="11" cy="-8" r="8" fill="#fff"/><circle cx="-9" cy="-7" r="4" fill="#14221d"/><circle cx="10" cy="-7" r="4" fill="#14221d"/><path d="M-8 8Q0 15 8 8" fill="none" stroke="#3d1673" stroke-width="4" stroke-linecap="round"/>';
       return g;
     }
+    point(p) { this.whose = p; }
     speed(ms) { this.svg.style.setProperty('--fly', ms + 'ms'); }
     hop(p) { const g = this.toks[p]; if (g) { this.layer.appendChild(g); const b = g.firstChild; b.classList.remove('hop'); b.getBoundingClientRect(); b.classList.add('hop'); } }
   }

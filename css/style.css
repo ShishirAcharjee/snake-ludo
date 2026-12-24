@@ -148,7 +148,7 @@ body:not(.host) .hostonly { display: none; }
 .tok .mud, .tok .webbed { display: none; } .webbed { fill: none; stroke: #fff; stroke-width: 4; stroke-linejoin: round; } [data-env=amazon] .stuck .webbed { display: block; } [data-env=amazon] .stuck .ini { paint-order: stroke; stroke: var(--ink); stroke-width: 9; stroke-linejoin: round; } [data-env=amazon] .stuck .ini.dark { stroke: #fff; }
 :is([data-env=classic], [data-env=desert]) .tok.stuck .mud { display: block; fill: #dba94d; stroke: var(--ink); stroke-width: 4; }
 .tok.can { pointer-events: all; cursor: pointer; } .tok.can .pulse { fill: #fff; stroke: var(--ink); stroke-width: 5; animation: pulse 1s ease-in-out infinite; }
-.light { display: none; } [data-guard="1"] .light, [data-guard="2"] .light { display: block; } .glow { fill: #ffe45c; opacity: .75; animation: glow 1.3s ease-in-out infinite; } .rays { fill: #ffb800; stroke: #fff; stroke-width: 3; paint-order: stroke; stroke-linejoin: round; animation: turn 9s linear infinite; }
+.light, .finder { display: none; } [data-guard="1"] .light, [data-guard="2"] .light { display: block; } .glow { fill: #ffe45c; opacity: .75; animation: glow 1.3s ease-in-out infinite; } .rays { fill: #ffb800; stroke: #fff; stroke-width: 3; paint-order: stroke; stroke-linejoin: round; animation: turn 9s linear infinite; }
 @keyframes glow { 50% { opacity: .35; r: 68px; } } @keyframes turn { to { transform: rotate(360deg); } }
 @keyframes pulse { 50% { r: 51px; } }
 .bob.hop { animation: hop .17s ease-out; } @keyframes hop { 50% { transform: translateY(-24px) scale(1.12); } }

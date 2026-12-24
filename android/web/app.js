@@ -37,20 +37,7 @@
     leave() { super.leave(); ended(); }
   };
 
-  /* ---------- the dice: a real cube ---------- */
-  const PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-  let rolling = false;
-  self.SL_SKIN = {
-    invite: 'Send invite', hostNote: 'Your phone runs the game, so keep the app open.',
-    die(n, p, cls) {
-      const make = (c, parent) => { const s = document.createElement('span'); s.className = c; if (parent) parent.append(s); return s; };
-      const cube = make('cube l' + p.look + (rolling && cls === 'shown' ? ' land' : '')), spin = make('spin n' + n, make('tilt', cube));
-      cube.style.setProperty('--c', self.BoardView.LOOKS[p.look].color);
-      for (let f = 1; f <= 6; f++) { const side = make('side s' + f, spin); for (let i = 0; i < 9; i++) side.append(Object.assign(document.createElement('i'), { className: PIPS[f].indexOf(i) >= 0 ? 'on' : '' })); }
-      rolling = cls === 'tumble';
-      return cube;
-    }
-  };
+  self.SL_SKIN = { invite: 'Send invite', hostNote: 'Your phone runs the game, so keep the app open.' };
 
   /* ---------- vibration and confetti ---------- */
   let buzzOn = R.store.get(localStorage, 'app-buzz') !== false;
@@ -74,6 +61,21 @@
     else if (mine && e.e === 'card') buzz(NICE[e.type] ? 'good' : 'bad');
     else if (mine && e.e === 'fight') setTimeout(() => buzz(e.win ? 'good' : 'bad'), 1100);
   });
+
+  /* ---------- theme song: on every screen but the game, if android/music/theme.mp3 was there at build time ---------- */
+  const song = new Audio(); let fade = 0;
+  song.loop = true;
+  function tune() {
+    if (!song.src) return;
+    const on = $('sound').getAttribute('aria-pressed') === 'true' && screenNow !== 'game' && !document.hidden;
+    clearInterval(fade);
+    if (on) { song.volume = .7; song.play().catch(() => { /* a browser waits for the first tap */ }); }
+    else if (screenNow !== 'game' || document.hidden || song.paused) song.pause();
+    else fade = setInterval(() => { if (song.volume > .06) song.volume -= .05; else { clearInterval(fade); song.pause(); song.currentTime = 0; } }, 60);
+  }
+  // Loaded whole, so that it can start over without a server that knows how to send parts of a file.
+  fetch('theme.mp3').then(r => (r.ok ? r.blob() : null)).then(b => { if (b && b.size) { song.src = URL.createObjectURL(new Blob([b], { type: 'audio/mpeg' })); tune(); } }).catch(() => { /* no song */ });
+  addEventListener('pointerdown', () => { if (song.paused) tune(); }, { passive: true });
 
   /* ---------- lobby ---------- */
   addEventListener('sl-lobby', ev => {
@@ -130,7 +132,7 @@
     $('openRules').onclick = () => { $('rulesBox').showModal(); $('rulesBox').scrollTop = 0; };
 
     const drawSound = () => { $('homeSound').setAttribute('aria-pressed', $('sound').getAttribute('aria-pressed')); };
-    $('homeSound').onclick = () => $('sound').click(); $('sound').addEventListener('click', drawSound); drawSound();
+    $('homeSound').onclick = () => $('sound').click(); $('sound').addEventListener('click', () => { drawSound(); tune(); }); drawSound();
     const drawBuzz = () => { $('buzz').lastElementChild.textContent = buzzOn ? 'Vibration on' : 'Vibration off'; $('buzz').setAttribute('aria-pressed', buzzOn); };
     $('buzz').onclick = () => { buzzOn = !buzzOn; R.store.set(localStorage, 'app-buzz', buzzOn); drawBuzz(); buzz('turn'); }; drawBuzz();
     $('turnScreen').hidden = !self.Native; $('turnScreen').onclick = () => { $('menu').close(); native('rotate'); };
@@ -170,11 +172,11 @@
 
     /* which screen is showing */
     const look = () => {
-      screenNow = ['home', 'lobby', 'game'].find(s => !$(s).hidden); document.body.dataset.screen = screenNow; native('playing', screenNow === 'game');
+      screenNow = ['home', 'lobby', 'game'].find(s => !$(s).hidden); document.body.dataset.screen = screenNow; native('playing', screenNow === 'game'); tune();
       if (screenNow === 'home') { const c = $('code').value; drawMe(); requestAnimationFrame(() => slideTo(at())); if (msg.textContent && c) $('code').select(); }
     };
     ['home', 'lobby', 'game'].forEach(s => new MutationObserver(look).observe($(s), { attributes: true, attributeFilter: ['hidden'] })); look();
-    document.addEventListener('visibilitychange', () => { const g = R.store.get(localStorage, 'app-guest'); if (document.hidden && g) mark(g.code); });
+    document.addEventListener('visibilitychange', () => { tune(); const g = R.store.get(localStorage, 'app-guest'); if (document.hidden && g) mark(g.code); });
 
     /* called by MainActivity.kt */
     self.SL_APP = {

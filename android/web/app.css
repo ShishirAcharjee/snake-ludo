@@ -89,17 +89,12 @@ fieldset input:checked + span { background: #fff; border-color: var(--sun-edge);
 #choices { gap: 8px; } .pick, .picking #sub:not(:empty) + #choices .pick { height: 44px; border-radius: 14px; font-size: 1rem; } .picking #die { display: none; } .picking #sub { font-weight: 700; color: var(--ink); margin-bottom: 4px; }
 #label { border-radius: 24px; box-shadow: 0 0 0 5px var(--sun), 0 8px 0 5px var(--sun-edge), 0 18px 40px 5px #0a1f2c80; } #label.threat, #label.aliens { box-shadow: 0 10px 0 #0a1f2c40; }
 
-/* the dice */
-.cube { --s: 50px; display: block; width: var(--s); height: var(--s); perspective: 420px; } .tilt, .spin { display: block; width: 100%; height: 100%; transform-style: preserve-3d; } .tilt { transform: rotateX(-20deg) rotateY(24deg); }
-.side { position: absolute; inset: 0; border-radius: 22%; background: var(--c); display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 14%; box-shadow: inset 0 0 0 1.5px #ffffff59; backface-visibility: hidden; }
-.side i { width: 70%; aspect-ratio: 1; border-radius: 50%; place-self: center; } .side i.on { background: #fff; } .l2 .side i.on { background: var(--ink); }
-.s1 { transform: translateZ(calc(var(--s) / 2)); } .s6 { transform: rotateY(180deg) translateZ(calc(var(--s) / 2)); } .s3 { transform: rotateY(90deg) translateZ(calc(var(--s) / 2)); } .s4 { transform: rotateY(-90deg) translateZ(calc(var(--s) / 2)); } .s2 { transform: rotateX(90deg) translateZ(calc(var(--s) / 2)); } .s5 { transform: rotateX(-90deg) translateZ(calc(var(--s) / 2)); }
-.n1 { --face: rotateX(0deg) rotateY(0deg); } .n6 { --face: rotateX(0deg) rotateY(180deg); } .n3 { --face: rotateX(0deg) rotateY(-90deg); } .n4 { --face: rotateX(0deg) rotateY(90deg); } .n2 { --face: rotateX(-90deg) rotateY(0deg); } .n5 { --face: rotateX(90deg) rotateY(0deg); }
-.spin { transform: var(--face); }
-#die.tumble .spin { animation: spin .42s linear infinite; } #die.tumble .cube { animation: toss .45s ease-out; } .land .spin { animation: settle .36s cubic-bezier(.2, .8, .3, 1); } .land { animation: thud .36s ease-out; }
-@keyframes spin { from { transform: rotateX(0) rotateY(0) rotateZ(0); } to { transform: rotateX(360deg) rotateY(720deg) rotateZ(180deg); } }
-@keyframes toss { 50% { transform: translateY(-26px) scale(1.12); } } @keyframes settle { from { transform: rotateX(200deg) rotateY(160deg); } } @keyframes thud { from { transform: translateY(-14px); } 60% { transform: scale(1.1, .92); } }
-#die.ready .cube { animation: beckon 1.5s ease-in-out infinite; } @keyframes beckon { 0%, 55%, 100% { transform: none; } 66% { transform: rotate(-9deg) scale(1.1); } 78% { transform: rotate(8deg) scale(1.1); } 90% { transform: rotate(-3deg); } }
+/* the dice: the website's, a little bigger */
+.d6 { width: 60px; height: 60px; border-radius: 15px; padding: 8px; } .d6 i { width: 11px; height: 11px; }
+
+/* whose token it is: an arrow and a ring around the one to move */
+.here .finder { display: block; } .finder circle { fill: none; } .ring1 { stroke: var(--ink); stroke-width: 15; } .ring2 { stroke: var(--sun); stroke-width: 8; } .finder circle { animation: ring 1s ease-in-out infinite; } @keyframes ring { 50% { r: 54px; } }
+.point { fill: var(--sun); stroke: var(--ink); stroke-width: 6; stroke-linejoin: round; animation: point .7s ease-in-out infinite alternate; } @keyframes point { to { transform: translateY(-14px); } } .top .finder > g { transform: rotate(180deg); }
 
 /* sheets */
 dialog { width: 100%; max-width: 520px; max-height: calc(100% - var(--st) - 20px); margin: auto auto 0; border-radius: 28px 28px 0 0; overscroll-behavior: contain; } dialog[open] { animation: rise .24s cubic-bezier(.2, .9, .3, 1); } @keyframes rise { from { transform: translateY(60%); } }
@@ -131,4 +126,4 @@ dialog.page { max-width: 100%; height: 100%; max-height: 100%; border-radius: 0;
   #dock, #dock.mine { flex-direction: column; align-self: end; gap: 6px; padding: 12px; } #choices, #choices:not(:empty) { grid-template-columns: repeat(2, minmax(0, 1fr)); } .talk { min-height: 48px; }
 }
 @media (min-aspect-ratio: 1/1) and (max-height: 520px) { h1 span { gap: 3px; } #home h1 { display: flex; justify-content: center; gap: 12px; } h1 i { width: 32px; height: 32px; font-size: 1.4rem; border-radius: 8px; padding-top: 3px; } #home, #entry { gap: 7px !important; } .envs span { flex-direction: row; min-height: 44px; padding: 3px; font-size: .85rem; } .envs .emblem { width: 22px; height: 22px; } .btn.big { min-height: 54px; font-size: 1.15rem; } #home .btn { min-height: 46px; } #home, #game { padding-top: calc(var(--st) + 8px); padding-bottom: calc(var(--sb) + 10px); } }
-@media (min-aspect-ratio: 1/1) and (min-height: 560px) { #game { padding: calc(var(--st) + 20px) calc(var(--sr) + 24px) calc(var(--sb) + 24px) calc(var(--sl) + 24px); } #die { width: 128px; height: 128px; } .cube { --s: 88px; } #players li, #players:has(li:nth-child(4)) li { min-height: 66px; grid-template-columns: 36px minmax(0, 1fr); column-gap: 10px; } #players li::before, #players:has(li:nth-child(4)) li::before { width: 36px; height: 36px; font-size: 1.2rem; } #players b, #players:has(li:nth-child(4)) b { font-size: 1.05rem; } .slab { width: min(70cqw, 74cqh); } }
+@media (min-aspect-ratio: 1/1) and (min-height: 560px) { #game { padding: calc(var(--st) + 20px) calc(var(--sr) + 24px) calc(var(--sb) + 24px) calc(var(--sl) + 24px); } #die { width: 128px; height: 128px; } .d6 { width: 100px; height: 100px; border-radius: 24px; padding: 14px; } .d6 i { width: 18px; height: 18px; } #players li, #players:has(li:nth-child(4)) li { min-height: 66px; grid-template-columns: 36px minmax(0, 1fr); column-gap: 10px; } #players li::before, #players:has(li:nth-child(4)) li::before { width: 36px; height: 36px; font-size: 1.2rem; } #players b, #players:has(li:nth-child(4)) b { font-size: 1.05rem; } .slab { width: min(70cqw, 74cqh); } }

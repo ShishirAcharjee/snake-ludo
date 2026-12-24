@@ -332,7 +332,7 @@
   }
   function drawDie(n, cls) {
     const b = $('die');
-    lastDie = n; b.textContent = ''; b.className = cls || ''; b.append((SKIN.die || dieFace)(n, V.players[V.cur], cls));
+    lastDie = n; b.textContent = ''; b.className = cls || ''; b.append(dieFace(n, V.players[V.cur]));
   }
   const act = a => { if (sent || playing) return; sent = true; clearInterval(clock); room.mine(a); if (sent) drawDock(); setTimeout(() => { if (sent && !playing && V) { sent = false; drawDock(); } }, 4000); };
 
@@ -363,7 +363,7 @@
       }
     }
     const b = $('die'); b.disabled = !ready; b.classList.toggle('ready', ready); b.onclick = ready ? () => act({ a: 'roll' }) : null;
-    board.place(V, can);
+    board.point(mine(me) && V.phase !== 'over' ? me : -1); board.place(V, can);
   }
 
   function drawOver() {

@@ -72,6 +72,8 @@ When you change a script or the stylesheet, raise the `?v=22` number in `index.h
 
 The build copies `js/`, `css/` and `fonts/` into the app, so a change to the rules or boards reaches both. The ids in `android/web/index.html` have to match the ones `js/ui.js` looks for.
 
+To add a theme song, put it at `android/music/theme.mp3` before building. It plays on the start and room screens and follows the sound button. That folder is not in the repository, because this repository is public and most songs may not be shared.
+
 To build it, open the `android` folder in Android Studio and press Run, or with the Android SDK installed:
 
 ```bash
