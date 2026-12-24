@@ -72,7 +72,7 @@ const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
   land(); t.pos = 38; b.token.pos = c.token.pos = 60; roll(S, 0, 2); assert.equal(S.phase, 'curse'); assert.equal(t.guard, 1); E.act(S, 0, { a: 'curse', p: 1 }); assert.equal(t.guard, 1);   // choosing is not a roll
   land(); t.pos = 97; roll(S, 0, 5); assert.equal(t.guard, 1);   // a roll that cannot move still counts
 }
-{ // space: slime halves the next roll, a baby alien turns it backwards, and both last for one roll
+{ // desert: slime halves the next roll, a baby alien turns it backwards, and both last for one roll
   const S = game(2, { 22: { t: 'slime' }, 32: { t: 'egg' } }), t = S.players[0].token, go = (pos, fx, d) => { again(S); t.pos = pos; t.fx = fx; return roll(S, 0, d); };
   go(20, null, 2); assert.equal(t.fx, 'slime'); go(22, 'slime', 5); assert.equal(t.pos, 25); assert.equal(t.fx, null); go(25, null, 5); assert.equal(t.pos, 30);
   go(22, 'slime', 1); assert.equal(t.pos, 23); go(97, 'slime', 6); assert.equal(t.pos, 100);   // half of 6 is the 3 that was needed
@@ -80,28 +80,29 @@ const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
   Object.assign(Z, { cur: 0 }); z.pos = 32; z.fx = 'egg'; roll(Z, 0, 4); assert.equal(z.pos, 28); Z.cur = 0; z.pos = 3; z.fx = 'egg'; roll(Z, 0, 5); assert.equal(z.pos, 1);
   Z.cur = 0; Z.sixes = 0; z.pos = 40; z.fx = 'egg'; roll(Z, 0, 6); assert.equal(z.pos, 34); assert.equal(Z.cur, 0); roll(Z, 0, 6); roll(Z, 0, 6); assert.equal(z.pos, 40);
 }
-{ // space: the worm, the laser, the teleporter and the plasma bomb
-  const S = game(4, { 50: { t: 'worm' }, 60: { t: 'laser' }, 70: { t: 'swap' }, 80: { t: 'nova' } }), [a, b, c, d] = S.players.map(p => p.token);
+{ // desert: the worm, the laser and the plasma bomb
+  const S = game(4, { 50: { t: 'worm' }, 60: { t: 'laser' }, 80: { t: 'nova' } }), [a, b, c, d] = S.players.map(p => p.token);
   for (let i = 0; i < 100; i++) { again(S); a.pos = 49; E.act(S, 0, { a: 'roll' }, (() => { let k = 0; return () => (k++ ? Math.random() : 0); })()); assert(a.pos >= 22 && a.pos <= 40); }
   again(S); a.pos = 58; roll(S, 0, 2); assert(S.players[0].skip); S.players[0].skip = false;
-  again(S); a.pos = 68; b.pos = 0; c.pos = 100; d.pos = 30; roll(S, 0, 2); assert.equal(a.pos, 30); assert.equal(d.pos, 70);   // only with someone who is on the way
-  again(S); a.pos = 68; d.pos = 0; roll(S, 0, 2); assert.equal(a.pos, 70);
-  again(S); a.pos = 78; b.pos = 86; c.pos = 100; d.pos = 87; const ev = roll(S, 0, 2); assert.deepEqual([a.pos, b.pos, c.pos, d.pos], [69, 76, 100, 87]); assert.equal(ev.find(e => e.e === 'blast').hits.length, 2);
+  again(S); a.pos = 78; b.pos = 86; c.pos = 100; d.pos = 87; const ev = roll(S, 0, 2); assert.deepEqual([a.pos, b.pos, c.pos, d.pos], [70, 76, 100, 87]); assert.equal(ev.find(e => e.e === 'blast').hits.length, 2);
 }
-{ // the alien planet starts with 5 rockets; one round of peace, six of slime aliens, peace, six of robots, and so on
-  const S = E.create([{ name: 'a' }, { name: 'b' }], { env: 'space' }), seen = [], rockets = JSON.stringify(S.cells), sum = [0, 4, 7, 11, 14, 18, 21];
-  const R = E.LAYOUTS.space.rocket; assert.equal(Object.keys(R).length, 5); for (const n in R) assert(R[n] > n && !R[R[n]]);
+{ // the desert starts with its fixed cells; one round of peace, six of slime aliens, peace, six of robots, and so on
+  const S = E.create([{ name: 'a' }, { name: 'b' }], { env: 'desert' }), seen = [], first = JSON.stringify(S.cells), fixed = Object.keys(S.cells), L = E.LAYOUTS.desert, ends = Object.values(L.snake).concat(Object.values(L.rocket));
+  assert.equal(Object.keys(L.rocket).length, 3); assert.equal(Object.keys(L.snake).length, 4); for (const n in L.rocket) assert(L.rocket[n] > n); for (const n in L.snake) assert(L.snake[n] < n);
+  assert.equal(new Set(ends).size, 7); ends.forEach(n => assert(!S.cells[n], 'a snake or a rocket lets go on a plain cell'));
+  fixed.forEach(n => { if (E.DANGER[S.cells[n].t]) for (const k of [1, 2]) assert(!E.DANGER[(S.cells[+n + k] || {}).t], 'dangers are spread out'); });
   for (let k = 0; k < 60; k++) {
     S.players.forEach(p => { p.token.pos = 0; p.skip = false; }); S.tries = 1; S.phase = 'roll'; const ev = roll(S, S.cur, 1).filter(e => e.e === 'wave' || e.e === 'peace');
     assert.equal(ev.length, k % 2);   // once a round, when the turn is back at the first player
     ev.forEach(e => {
-      const kinds = Object.values(S.cells).map(c => c.t).filter(t => t !== 'rocket'); seen.push(e.e === 'peace' ? '-' : e.crew[0] + e.n);
-      assert.equal(kinds.length, e.e === 'peace' ? 0 : sum[e.n]); assert(kinds.every(t => E.CREWS[e.crew].includes(t))); for (const n in R) assert(S.cells[n].t === 'rocket' && !S.cells[R[n]]);
-      if (e.e === 'peace') assert.equal(JSON.stringify(S.cells), rockets);
+      const own = Object.keys(S.cells).filter(n => !fixed.includes(n)); seen.push(e.e === 'peace' ? '-' : e.crew[0] + e.n);
+      assert.equal(own.length, e.e === 'peace' ? 0 : e.n * 2); own.forEach(n => assert(E.CREWS[e.crew].includes(S.cells[n].t) && !ends.includes(+n)));
+      if (e.e === 'peace') assert.equal(JSON.stringify(S.cells), first); else assert.equal(e.add.length, 2);
     });
   }
   assert.equal(seen.join(' '), 'g1 g2 g3 g4 g5 g6 - z1 z2 z3 z4 z5 z6 - g1 g2 g3 g4 g5 g6 - z1 z2 z3 z4 z5 z6 - g1 g2');
   { const B = game(2, { 60: { t: 'nova' }, 50: { t: 'slime' } }); B.players[0].token.pos = 58; roll(B, 0, 2); assert.equal(B.players[0].token.pos, 49); assert(!B.players[0].token.fx); }   // never blown onto a trap
+  { const B = game(2, { 60: { t: 'nova' }, 62: { t: 'sand' } }), o = B.players[1].token; B.players[0].token.pos = 58; o.pos = 62; o.stuck = true; roll(B, 0, 2); assert.equal(o.pos, 52); assert(!o.stuck); }   // a blast also frees from quicksand
   const Q = game(2, { 6: { t: 'rocket', to: 27 }, 50: { t: 'slime' } }), t = Q.players[0].token; t.pos = 4; const ev = roll(Q, 0, 2); assert.equal(t.pos, 27); assert(ev.some(e => e.e === 'fly' && e.how === 'rocket'));
 }
 { // quicksand lets go on odd numbers only
@@ -126,7 +127,7 @@ const roll = (S, p, ...d) => E.act(S, p, { a: 'roll' }, dice(...d));
   again(S); t.pos = 18; roll(S, 0, 2); assert.equal(me.swords, 0);
   again(S); t.pos = 18; roll(S, 0, 2); assert.equal(t.pos, 6); assert.equal(S.players[1].swords, 0);
 }
-const FIXED = Object.keys(E.LAYOUTS).filter(e => e !== 'space');
+const FIXED = Object.keys(E.LAYOUTS).filter(e => e !== 'desert');
 for (const env of FIXED) { // each board is the same every game, dangers are spread out, and a game does not change the next one
   const make = () => E.create([{ name: 'a' }, { name: 'b' }], { env }), S = make(), c = S.cells, all = Object.keys(c).map(Number), count = {};
   all.forEach(n => { count[c[n].t] = (count[c[n].t] || 0) + 1; });

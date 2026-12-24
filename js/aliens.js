@@ -1,6 +1,6 @@
-/* Snake Ludo – drawings for the space board: the traps, the two kinds of aliens and their ships.
+/* Snake Ludo – drawings for the desert board: the rockets, the aliens' traps, the two kinds of aliens and their ships.
    Everything is fixed SVG markup, drawn around 0,0. A trap is about 80 wide, a ship about 190. */
-self.SPACE = (function () {
+self.ALIENS = (function () {
   'use strict';
   const L = 'stroke-linejoin="round" stroke-linecap="round"';
   const ring = (n, f) => Array.from({ length: n }, (_, i) => f(i * 360 / n, i)).join('');
@@ -14,7 +14,6 @@ self.SPACE = (function () {
       '<path d="M-27 -1L-15 -9L-6 1L4 -9L14 0L27 -6L28 11L16 17L6 9L-5 18L-16 10L-28 14Z" fill="#26093f" stroke="#3d1673" stroke-width="3"/><circle cx="-8" cy="5" r="5.500" fill="#fff"/><circle cx="10" cy="4" r="5.500" fill="#fff"/><circle cx="-7" cy="5" r="2.500" fill="#14221d"/><circle cx="9" cy="4" r="2.500" fill="#14221d"/></g>',
     worm: '<g ' + L + '><circle r="38" fill="#ff7b9c" stroke="#6b1030" stroke-width="4"/><circle r="31" fill="none" stroke="#ffb3c6" stroke-width="4"/><circle r="26" fill="#4a0820" stroke="#6b1030" stroke-width="3"/><g class="chew">' + ring(9, a => '<path d="M-6 -26L0 -11L6 -26Z" fill="#fff" stroke="#6b1030" stroke-width="2" transform="rotate(' + a + ')"/>') + '</g><circle r="7" fill="#14020a"/></g>',
     laser: '<g ' + L + '><g class="beams">' + ring(4, a => '<path d="M0 -20V-40" stroke="#ff2b4a" stroke-width="9" transform="rotate(' + (a + 45) + ')"/><path d="M0 -20V-40" stroke="#ffd0d6" stroke-width="3" transform="rotate(' + (a + 45) + ')"/>') + '</g><path d="M-22 -9L-9 -22H9L22 -9V9L9 22H-9L-22 9Z" fill="#9fb0c8" stroke="#1b2740" stroke-width="4"/><circle r="12" fill="#ff2b4a" stroke="#1b2740" stroke-width="4"/><circle cx="-4" cy="-4" r="3.500" fill="#fff"/></g>',
-    swap: '<g ' + L + ' fill="none"><ellipse cy="24" rx="33" ry="10" fill="#0c3b57" stroke="#22d3ee" stroke-width="4"/><ellipse class="lift" cy="24" rx="25" ry="7" stroke="#a5f3fc" stroke-width="3"/><g stroke="#0b2b40" stroke-width="13"><path d="M-26 0V-23H4M26 -10V12H-4"/></g><g stroke="#22d3ee" stroke-width="7"><path d="M-26 0V-23H4M26 -10V12H-4"/></g><path d="M3 -36L21 -23L3 -10ZM-3 -1L-21 12L-3 25Z" fill="#22d3ee" stroke="#0b2b40" stroke-width="3.500"/></g>',
     nova: '<g ' + L + '><path class="beams" d="' + ring(8, (a, i) => { const p = (r, d) => { const t = (a + d) * Math.PI / 180; return (r * Math.sin(t)).toFixed(1) + ' ' + (-r * Math.cos(t)).toFixed(1); }; return (i ? 'L' : 'M') + p(i % 2 ? 34 : 42, 0) + 'L' + p(24, 22); }) + 'Z" fill="#ff9d1f" stroke="#7a2600" stroke-width="4"/><circle r="20" fill="#3b1050" stroke="#7a2600" stroke-width="4"/><path d="M5 -14L-9 3H0L-5 15L10 -3H1Z" fill="#ffe14d" stroke="#3b1050" stroke-width="1.500"/></g>'
   };
   const pilot = {

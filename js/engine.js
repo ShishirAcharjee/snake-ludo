@@ -25,7 +25,7 @@
   const pick = (r, a) => a[Math.floor(r() * a.length)];
 
   /* ---------- board ---------- */
-  // One fixed board per environment, except in space. All of them have the same number of each cell and are equally hard. Dangers are spread out: at least 2 other cells between any two of them, and 3 beside a crocodile.
+  // One fixed board per environment, all about equally hard. Classic and Amazon have the same number of each cell. Dangers are spread out: at least 2 other cells between any two of them, and 3 beside a crocodile.
   // Snakes, balloons and the moving snake: from: to. Crocodiles: the middle one of their three cells.
   const LAYOUTS = {};
   LAYOUTS.classic = {
@@ -54,12 +54,17 @@
     bird: [6, 25, 41, 70],   // a star that also protects you
     boost: [5, 46, 62, 92]
   };
-  /* The alien planet starts with nothing but its rockets. Two kinds of aliens take turns: one round of peace, then
-     a crew stays for as many rounds as DROPS has numbers, and drops that many more traps in each of them. Then the
-     traps are cleared for the next peace. */
-  LAYOUTS.space = { rocket: { 7: 25, 22: 38, 41: 59, 55: 67, 74: 86 } };
-  const CREWS = { glorp: ['slime', 'egg', 'worm'], zyrax: ['laser', 'swap', 'nova'] };
-  const DROPS = [4, 3, 4, 3, 4, 3], VISIT = DROPS.length, AIMED = 3;   // AIMED: how many of a round's traps land just ahead of somebody
+  /* The desert has fewer fixed cells, because two kinds of aliens take turns there: one round of peace, then a crew
+     stays for VISIT rounds and drops DROPS more special traps in each of them. Then those are cleared for the next peace. */
+  LAYOUTS.desert = {
+    snake: { 28: 13, 56: 35, 64: 43, 93: 71 },
+    rocket: { 10: 30, 41: 62, 73: 96 },
+    sand: [22, 49, 81],
+    bomb: [25, 68],
+    hole: [61, 88]
+  };
+  const CREWS = { glorp: ['slime', 'egg', 'worm'], zyrax: ['laser', 'nova'] };
+  const DROPS = 2, VISIT = 6, AIMED = 1;   // AIMED: how many of a round's traps land just ahead of somebody
   const NOVA = 6, NOVA_BACK = 10;          // how far a plasma bomb reaches, and how far it throws
   // Who is there in this round: null in peace, or { crew, n } with n counting from 1 to VISIT.
   function visitIn(round) {
@@ -235,20 +240,13 @@
       } else if (c.t === 'worm') {
         const to = behind(G, t.pos, 10, 28); card('worm', 'Swallowed, and spat out on ' + to + '!'); fly(to, 'worm');
       } else if (c.t === 'laser') { me.skip = true; card('laser', me.name + ' misses the next turn!'); G.ev.push({ e: 'zap', p: p, at: t.pos }); }
-      else if (c.t === 'swap') {
-        const o = S.players.map((x, k) => k).filter(k => k !== p && S.players[k].token.pos > 0 && !done(S.players[k]));
-        if (!o.length) card('swap', 'Nobody to swap with.');
-        else {
-          const q = pick(G.rng, o), other = S.players[q].token, a = t.pos, b = other.pos; t.pos = b; other.pos = a;
-          card('swap', me.name + ' and ' + S.players[q].name + ' swap places!'); G.ev.push({ e: 'swap', p: p, q: q, a: a, b: b });
-        }
-      } else if (c.t === 'nova') {
+      else if (c.t === 'nova') {
         const mid = t.pos, hits = []; card('nova', 'Everyone nearby is blown ' + NOVA_BACK + ' cells back!');
         S.players.forEach((x, k) => {
           const y = x.token, was = y.pos; if (was < 2 || was === GOAL || Math.abs(was - mid) > NOVA) return;
           // Nobody is blown onto another trap.
           let to = Math.max(1, was - NOVA_BACK); while (S.cells[to]) to--;
-          y.pos = to; hits.push({ p: k, from: was, to: y.pos });
+          y.pos = to; y.stuck = false; hits.push({ p: k, from: was, to: y.pos });
         });
         G.ev.push({ e: 'blast', p: p, at: mid, hits: hits });
       }
@@ -274,17 +272,16 @@
     G.ev.push({ e: 'roam', from: from, head: r.head, to: to });
   }
 
-  // A new round in space: a crew arrives, drops more traps, or leaves.
+  // A new round in the desert: a crew arrives, drops more traps, or leaves.
   function invade(G, round) {
     const S = G.S, was = S.visit, now = S.visit = visitIn(round);
-    if (!now) { S.cells = makeBoard('space'); G.ev.push({ e: 'peace', crew: was && was.crew }); return; }
-    const kinds = CREWS[now.crew], add = [], ends = Object.values(LAYOUTS.space.rocket), here = S.players.map(x => x.token.pos), out = here.filter(n => n > 0 && n < GOAL);
-    // Never on a cell with a token, never where a rocket starts or lands, and never side by side: at least half of the rolls from any cell are free of traps.
+    if (!now) { S.cells = makeBoard('desert'); G.ev.push({ e: 'peace', crew: was && was.crew }); return; }
+    const kinds = CREWS[now.crew], add = [], under = [].concat(...Object.keys(S.cells).filter(n => S.cells[n].to).map(n => covered(+n, S.cells[n].to))), here = S.players.map(x => x.token.pos), out = here.filter(n => n > 0 && n < GOAL);
+    // Never on a cell with a token, never on or under a snake or the path of a rocket, and never beside another danger: at least half of the rolls from any cell are free of traps.
     const trap = n => !!S.cells[n] && S.cells[n].t !== 'rocket';
-    const free = (n, t) => n > (t === 'worm' ? 8 : 2) && n < GOAL - 1 && !S.cells[n] && !trap(n - 1) && !trap(n + 1) && here.indexOf(n) < 0 && ends.indexOf(n) < 0;
-    const before = DROPS.slice(0, now.n - 1).reduce((a, b) => a + b, 0);
-    for (let i = 0; i < DROPS[now.n - 1]; i++) {
-      const t = kinds[(before + i) % kinds.length];
+    const free = (n, t) => n > (t === 'worm' ? 8 : 2) && n < GOAL - 1 && !S.cells[n] && !trap(n - 1) && !trap(n + 1) && here.indexOf(n) < 0 && under.indexOf(n) < 0;
+    for (let i = 0; i < DROPS; i++) {
+      const t = kinds[((now.n - 1) * DROPS + i) % kinds.length];
       const spots = (from, to) => { const o = []; for (let n = from; n <= Math.min(GOAL, to); n++) if (free(n, t)) o.push(n); return o; };
       const base = i < AIMED && out.length ? pick(G.rng, out) : 0, near = base ? spots(base + 1, base + 9) : [], o = near.length ? near : spots(1, GOAL);
       if (!o.length) continue;
@@ -299,7 +296,7 @@
   }
   function finish(G) {
     spend(G);
-    const S = G.S, space = S.opts.env === 'space', news = []; let moves = false;
+    const S = G.S, aliens = S.opts.env === 'desert', news = []; let moves = false;
     if (S.again) { S.again = false; S.phase = 'roll'; S.die = 0; G.ev.push({ e: 'again', p: S.cur }); return; }
     for (;;) {
       S.cur = (S.cur + 1) % S.players.length;
@@ -310,7 +307,7 @@
       pl.skip = false; say(G, pl.name + ' misses a turn.');
     }
     begin(S);
-    if (space) news.forEach(r => invade(G, r)); else if (moves) roam(G);
+    if (aliens) news.forEach(r => invade(G, r)); else if (moves) roam(G);
     G.ev.push({ e: 'turn', p: S.cur });
   }
 

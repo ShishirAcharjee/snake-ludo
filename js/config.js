@@ -4,6 +4,6 @@
    PEER, for example: { host: 'peer.example.com', port: 443, path: '/', secure: true } */
 self.SL_CONFIG = {
   PEER: {},
-  PREFIX: 'snake-ludo-v11-',   // keeps our room codes apart from other apps on the same server
+  PREFIX: 'snake-ludo-v12-',   // keeps our room codes apart from other apps on the same server
   TURN_SECONDS: 60            // an online player who does nothing for this long is played for
 };

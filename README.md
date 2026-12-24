@@ -6,16 +6,16 @@ An online board game for 2 to 4 players. One player creates a room and shares th
 
 Everyone has one token. Roll a 6 to bring it out (you get 2 tries per turn until then), then race from 1 to 100. You need the exact number to land on 100. A 6 gives another roll, and a snake does nothing if a 6 took you there, but three 6s in a row take you back to where you were before the first of them, and your turn ends. Snakes, crocodiles, quicksand, bombs and black holes slow you down; balloons, lucky stars and speed boosts help, and every sword you collect saves you once from a crocodile or a snake (but not from the moving snake). Cell 40 curses a rival 20 cells back, and one extra snake moves to a random place every 3 rounds. First to reach 100 wins, and the others play on for 2nd and 3rd place. 
 
-There are three boards. The first two are equally hard and the same every game:
+There are three boards. All of them are about equally hard. The first two are the same every game:
 
 - **Classic**: snakes, crocodiles, balloons and bombs.
 - **Amazon Forest**: anacondas, black caimans, jungle vines, spider webs, whirlpools, poison frogs and a coral snake that moves around. Machetes take the place of swords, and a lucky toucan also protects you from every danger for your next 2 rolls, unless you meet a poison frog.
 
-The third one is different every time:
+The third one has guests:
 
-- **Alien Planet**: find the way home to Earth across a glowing alien world. The board has 5 rockets to ride and nothing else at first. After one quiet round the slimy Glorp land for 6 rounds and add more traps in each of them, up to 21: slime (your next roll counts half), an egg (a baby alien makes you walk backwards) and a space worm. Then the traps vanish for one round of peace, and the robot Zyrax come for 6 rounds with lasers (miss a turn), teleporters (swap places with a rival) and plasma bombs (everyone nearby is blown back). And so on, in turns. A trap never lands on a cell with a token. The lamps on the ship show how many rounds the aliens stay.
+- **Alien Desert**: cross the sand to the oasis on 100. Rattlesnakes, quicksand, scorpions, sandstorms and 3 rockets are always in the same cells. After one quiet round the slimy Glorp land for 6 rounds and drop 2 special traps in each of them: slime (your next roll counts half), an egg (a baby alien makes you walk backwards) and a sand worm. Then those vanish for one round of peace, and the robot Zyrax come for 6 rounds with lasers (miss a turn) and plasma bombs (everyone nearby is blown back). And so on, in turns. A trap never lands on a cell with a token. The lamps on the ship show how many rounds the aliens stay.
 
-To change a fixed board, edit `LAYOUTS` in `js/engine.js`; its names and pictures are in `js/themes.js` and its colours in `css/style.css`.
+To change a board, edit `LAYOUTS` in `js/engine.js`; its names and pictures are in `js/themes.js` and its colours in `css/style.css`.
 
 ## Put it online with GitHub Pages
 
@@ -41,8 +41,7 @@ Plain HTML, CSS and JavaScript with no build step.
 | `js/themes.js` | What each environment calls its cells and how it draws them |
 | `js/room.js` | Rooms, joining, reconnecting |
 | `js/board.js` | Draws the board, snakes and tokens |
-| `js/space.js` | The aliens, their ships and their traps |
-| `js/planet.js` | Paints the alien planet behind the board |
+| `js/aliens.js` | The aliens, their ships, their traps and the rockets |
 | `js/scene.js` | The sword fight animations |
 | `js/ui.js` | Screens, animation, sound, full screen |
 | `js/config.js` | Connection settings and the idle timer |
@@ -57,7 +56,7 @@ After changing the rules in `js/engine.js`, run the checks:
 node tests/engine.test.js && node tests/simulate.js
 ```
 
-When you change a script or the stylesheet, raise the `?v=18` number in `index.html` so players' browsers load the new version.
+When you change a script or the stylesheet, raise the `?v=19` number in `index.html` so players' browsers load the new version.
 
 ## Credits
 

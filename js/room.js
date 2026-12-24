@@ -165,11 +165,11 @@
       }, wait);
     }
     save() {
-      store.set(sessionStorage, 'sl11-host', { code: this.code, opts: this.opts, S: this.S, seats: this.seats.map(s => ({ kind: s.kind, name: s.name, look: s.look, key: s.key, online: s.online })) });
+      store.set(sessionStorage, 'sl12-host', { code: this.code, opts: this.opts, S: this.S, seats: this.seats.map(s => ({ kind: s.kind, name: s.name, look: s.look, key: s.key, online: s.online })) });
     }
     leave() {
       this.closed = true; clearTimeout(this.timer); clearInterval(this.beat);
-      store.set(sessionStorage, 'sl11-host', null);
+      store.set(sessionStorage, 'sl12-host', null);
       this.conns.forEach(c => send(c, { t: 'deny', why: 'closed' }));
       const p = this.peer; setTimeout(() => p && p.destroy(), 300);
     }
@@ -181,9 +181,9 @@
     constructor(ui, name, code) {
       this.ui = ui; this.isHost = false; this.name = cleanName(name); this.code = cleanCode(code);
       this.closed = false; this.joined = false; this.tries = 0; this.seen = Date.now();
-      this.key = store.get(sessionStorage, 'sl11-seat-' + this.code);
+      this.key = store.get(sessionStorage, 'sl12-seat-' + this.code);
       this.maybe = !this.key;
-      if (!this.key) this.key = store.get(localStorage, 'sl11-seat-' + this.code);
+      if (!this.key) this.key = store.get(localStorage, 'sl12-seat-' + this.code);
       this.beat = setInterval(() => {
         if (this.conn && this.conn.open) { send(this.conn, { t: 'ping' }); if (Date.now() - this.seen > DEAD) this.lost(); }
       }, PING);
@@ -209,7 +209,7 @@
       if (!m) return;
       if (m.t === 'welcome') {
         this.key = m.key; this.maybe = false; this.joined = true; this.tries = 0;
-        store.set(sessionStorage, 'sl11-seat-' + this.code, m.key); store.set(localStorage, 'sl11-seat-' + this.code, m.key);
+        store.set(sessionStorage, 'sl12-seat-' + this.code, m.key); store.set(localStorage, 'sl12-seat-' + this.code, m.key);
         this.ui.net('online');
       } else if (m.t === 'deny') this.fail(m.why);
       else if (m.t === 'lobby' || m.t === 'state') this.ui.message(m);
@@ -229,12 +229,12 @@
     leave() {
       if (this.closed) return;
       this.closed = true; clearInterval(this.beat); clearTimeout(this.wait);
-      store.set(sessionStorage, 'sl11-seat-' + this.code, null);
+      store.set(sessionStorage, 'sl12-seat-' + this.code, null);
       send(this.conn, { t: 'bye' });
       const p = this.peer; setTimeout(() => p && p.destroy(), 300);
     }
     hush() { if (this.peer) this.peer.destroy(); }
   }
 
-  self.Rooms = { Host, Guest, store, cleanCode, cleanName, CODE_LEN, MAX, saved: () => store.get(sessionStorage, 'sl11-host'), hasSeat: code => !!store.get(sessionStorage, 'sl11-seat-' + code) };
+  self.Rooms = { Host, Guest, store, cleanCode, cleanName, CODE_LEN, MAX, saved: () => store.get(sessionStorage, 'sl12-host'), hasSeat: code => !!store.get(sessionStorage, 'sl12-seat-' + code) };
 })();

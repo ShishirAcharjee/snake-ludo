@@ -40,7 +40,7 @@
     return s;
   }
   function icon(type, size, env) {
-    if (THEMES[env].crews) return self.SPACE.trap(type, size);
+    if (type !== 'croc' && !THEMES[env].cells[type][0]) return self.ALIENS.trap(type, size);
     if (type === 'croc') { const c = el('svg', { viewBox: '-4 -14 158 122', width: size, height: size, 'aria-hidden': 'true', class: 'icon' }); croc(c); return c; }
     const s = el('svg', { viewBox: '0 0 512 512', width: size, height: size, 'aria-hidden': 'true', class: 'icon i-' + type });
     el('path', { d: ICONS[THEMES[env].cells[type][0]] }, s);
@@ -76,19 +76,21 @@
     draw(cells, env) {
       const T = this.theme = THEMES[env];
       // The moving snake has layers of its own, so the rest stays put when it moves.
-      const key = (T.crews ? '' : JSON.stringify(cells, (k, v) => (v && v.t === 'roam' ? undefined : v))) + env;
-      if (key === this.key) return T.crews ? this.traps(cells) : this.roam(cells);
-      const all = cells; if (T.crews) cells = {};   // the traps come and go in a layer of their own
-      this.key = key; this.lair = ''; this.toks = {}; this.svg.textContent = ''; this.svg.dataset.env = env; this.nums = {}; this.tags = {}; this.lines = [];
+      // So do the aliens' traps and the rockets: those are the cells without an icon.
+      const all = cells, loose = o => T.crews && !T.cells[o.t][0]; if (T.crews) { cells = {}; for (const n in all) if (!loose(all[n])) cells[n] = all[n]; }
+      const extra = {}; for (const n in all) if (loose(all[n])) extra[n] = all[n];
+      const key = JSON.stringify(cells, (k, v) => (v && v.t === 'roam' ? undefined : v)) + env;
+      if (key === this.key) return T.crews ? this.traps(extra) : this.roam(cells);
+      this.key = key; this.lair = ''; this.toks = {}; this.svg.textContent = ''; this.svg.dataset.env = env; this.nums = {}; this.homes = {}; this.tags = {}; this.lines = [];
       const g = el('g', {}, this.svg);
       const tall = H >= 124, wide = W >= 124, size = tall || wide ? 72 : 57;
       for (let n = 1; n <= E.GOAL; n++) {
         const c = E.PATH[n], x = c.x * W, y = c.y * H, cx = x + W / 2, cy = y + H / 2, o = cells[n];
         el('rect', { x: x, y: y, width: W, height: H, class: 'cell c' + (c.x + c.y * 2) % 5 }, g);
+        if (T.dunes) this.dune(g, n, x, y);
         if (n === E.GOAL) {
           el('rect', { x: x + 5, y: y + 5, width: W - 10, height: H - 10, rx: 14, class: 'tile goal' }, g);
           const lines = wide ? [T.home] : T.home.split(' '), up = 10 * (lines.length - 1) - (tall ? 6 : 0) * (lines.length - 1);
-          if (T.crews) el('path', { d: ICONS.earth, class: 'earth', transform: 'translate(' + (cx - 45) + ' ' + (cy - 45) + ') scale(' + 90 / 512 + ')' }, g);
           el('text', { x: cx, y: cy - 2 - up, class: 'num' }, g).textContent = 100;
           lines.forEach((w, i) => { el('text', { x: cx, y: cy + 28 - up * 1.2 + i * 21, class: 'word' + (T.home.length > 5 ? ' long' : '') }, g).textContent = w; });
         } else if (o && o.t !== 'snake' && o.t !== 'roam' && o.t !== 'croc') {
@@ -110,15 +112,16 @@
         longCroc(el('g', { transform: 'translate(' + (x + 1.5 * W) + ' ' + (y + H - 8 - 88 * k) + ') scale(' + (a * W === x ? sx : -sx) + ' ' + k + ') translate(-150 0)' }, g));
         [n - 1, n, n + 1].forEach(m => { el('text', { x: E.PATH[m].x * W + 13, y: y + 33, class: 'num small halo' }, g).textContent = m; });
       });
-      this.den = el('g', {}, this.svg); if (T.crews) { const R = E.LAYOUTS[env].rocket; for (const n in R) this.rope(el('g', { class: 'over flight' }, g), n, R[n]); for (const n in this.nums) g.appendChild(this.nums[n]); }
+      this.den = el('g', {}, this.svg);
       const over = el('g', { class: 'over' }, this.svg);
       nums.filter(n => cells[n].t === 'balloon').forEach(n => {
         this[T.vines ? 'vine' : 'rope'](over, n, cells[n].to);
         el('text', { x: E.PATH[n].x * W + 13, y: E.PATH[n].y * H + 33, class: 'num small halo' }, over).textContent = n;   // stays on top of the line
       });
+      for (const n in extra) if (extra[n].to) this.rope(over, n, extra[n].to);
       nums.filter(n => cells[n].t === 'snake').forEach((n, i) => this.snake(over, n, cells[n].to, T.skins[i % T.skins.length]));
-      // Numbers that a vine or an anaconda would hide move to the corner of their cell.
-      if (T.vines) for (const k in this.nums) {
+      // Numbers that a vine or a snake would hide move to the corner of their cell.
+      if (T.vines || T.crews) for (const k in this.nums) {
         const c = at(k); if (+k === 1 || (cells[k] && cells[k].t === 'snake') || !this.lines.some(p => Math.hypot(p[0] - c.x, p[1] - c.y) < 38)) continue;
         const t = over.appendChild(this.nums[k]); t.setAttribute('x', E.PATH[k].x * W + 8); t.setAttribute('y', E.PATH[k].y * H + 28); t.setAttribute('class', 'num small halo');
       }
@@ -130,7 +133,13 @@
       this.field = el('g', { class: 'over' }, this.svg); this.laid = {};
       this.layer = el('g', {}, this.svg);
       this.sky = el('g', { class: 'over' }, this.svg); this.craft = null; this.crew = '';
-      if (T.crews) this.traps(all); else this.roam(cells);
+      if (T.crews) this.traps(extra); else this.roam(cells);
+    }
+    // Ripples of sand in every cell, and here and there a small cactus.
+    dune(g, n, x, y) {
+      const s = Math.max(W, H) >= 124 ? 42 : 30, k = n * 37 % 23 / 23, a = H * (.62 + k * .16), w = 5 + k * 5;
+      [[a, 1], [a + H * .13, -1]].forEach(l => el('path', { d: 'M' + x + ' ' + (y + l[0]) + 'q' + W / 4 + ' ' + -w * l[1] + ' ' + W / 2 + ' 0t' + W / 2 + ' 0', class: 'dune' }, g));
+      if (n % 7 === 4) el('path', { d: ICONS.cactus, class: 'plant', transform: 'translate(' + (x + (n % 2 ? W - s - 4 : 5)) + ' ' + (y + H - s - 5) + ') scale(' + s / 512 + ')' }, g);
     }
     // Show exactly the traps in cells: new ones pop up, old ones fizzle out.
     traps(cells) {
@@ -138,8 +147,8 @@
       for (const n in this.laid) if (!cells[n]) { const old = this.laid[n]; delete this.laid[n]; old.classList.add('gone'); setTimeout(() => old.remove(), 450); if (this.nums[n]) this.mark(n, false); }
       for (const n in cells) if (!this.laid[n]) {
         const c = at(n), g = this.laid[n] = el('g', { class: 'trap', 'data-n': n, transform: 'translate(' + c.x + ' ' + c.y + ')' }, this.field);
-        el('rect', { x: 6 - W / 2, y: 6 - H / 2, width: W - 12, height: H - 12, rx: 14, class: 'pad t-' + cells[n].t }, g);
-        const wide = W >= 124, art = el('g', { class: 'pops' }, el('g', { transform: 'translate(' + (wide ? 14 : 0) + ' ' + (wide ? 0 : 9) + ') scale(' + (k * .82).toFixed(3) + ')' }, g)); art.innerHTML = self.SPACE.TRAPS[cells[n].t];
+        el('rect', { x: 7 - W / 2, y: 7 - H / 2, width: W - 14, height: H - 14, rx: 13, class: 'pad t-' + cells[n].t }, g);
+        const wide = W >= 124, art = el('g', { class: 'pops' }, el('g', { transform: 'translate(' + (wide ? 14 : 0) + ' ' + (wide ? 0 : 9) + ') scale(' + (k * .82).toFixed(3) + ')' }, g)); art.innerHTML = self.ALIENS.TRAPS[cells[n].t];
         this.mark(n, true);
       }
     }
@@ -153,8 +162,9 @@
     land(p, a) { const g = this.toks[p], pad = this.laid[a]; if (g) g.classList.remove('riding'); if (pad) pad.classList.remove('empty'); }
     // The number of a cell steps aside into the corner while there is a trap on it.
     mark(n, small) {
-      const t = this.nums[n], p = E.PATH[n], c = at(n); if (small) this.field.appendChild(t); else this.svg.firstChild.appendChild(t);
-      t.setAttribute('x', small ? p.x * W + 11 : c.x); t.setAttribute('y', small ? p.y * H + 31 : c.y + 15); t.setAttribute('class', small ? 'num small halo' : 'num');
+      const t = this.nums[n], p = E.PATH[n], old = this.homes[n], put = (x, y, c) => { t.setAttribute('x', x); t.setAttribute('y', y); t.setAttribute('class', c); };
+      if (small) { this.homes[n] = [t.parentNode, t.getAttribute('x'), t.getAttribute('y'), t.getAttribute('class')]; this.field.appendChild(t); put(p.x * W + 13, p.y * H + 33, 'num small halo'); }
+      else { old[0].appendChild(t); put(old[1], old[2], old[3]); }
     }
     // The aliens' ship. It waits over a quiet cell, far from every token.
     fleet(S) {
@@ -162,7 +172,7 @@
       if (!v) { if (this.craft) { const c = this.craft; this.craft = null; this.crew = ''; c.style.transform = 'translate(' + W * 11 + 'px,' + -H * 3 + 'px)'; setTimeout(() => c.remove(), 1200); } return; }
       const sign = v.crew + v.n;
       if (!this.craft) { this.craft = el('g', { class: 'craft' }, this.sky); this.body = el('g', { class: 'hover' }, this.craft); this.fly2(W * 5, -H * 2.5); this.craft.getBoundingClientRect(); }
-      if (this.crew !== sign) { this.crew = sign; this.body.innerHTML = self.SPACE.ship(v.crew, E.VISIT + 1 - v.n); }
+      if (this.crew !== sign) { this.crew = sign; this.body.innerHTML = self.ALIENS.ship(v.crew, E.VISIT + 1 - v.n); }
     }
     fly2(x, y) { this.craft.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(.62)'; }
     aim(n, on) { if (!this.craft) return; const c = at(n); this.fly2(c.x, Math.max(20, c.y - 62)); this.craft.classList.toggle('firing', !!on); }
@@ -217,6 +227,7 @@
     rope(g, a, b) {
       const p = at(a), q = at(b), L = Math.hypot(q.x - p.x, q.y - p.y), f = 46 / L, e = 44 / L;
       const d = 'M' + (p.x + (q.x - p.x) * f) + ' ' + (p.y + (q.y - p.y) * f) + 'L' + (q.x - (q.x - p.x) * e) + ' ' + (q.y - (q.y - p.y) * e);
+      if (this.theme.crews) for (let i = 0; i <= 12; i++) this.lines.push([p.x + (q.x - p.x) * (f + (1 - f - e) * i / 12), p.y + (q.y - p.y) * (f + (1 - f - e) * i / 12)]);
       el('path', { d: d, class: 'rope under' }, g); el('path', { d: d, class: 'rope' }, g);
       el('path', { d: 'M-15 13L0 -15L15 13Z', class: 'tip', transform: 'translate(' + (q.x - (q.x - p.x) * e) + ' ' + (q.y - (q.y - p.y) * e) + ') rotate(' + (Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI + 90) + ')' }, g);
     }
@@ -241,7 +252,11 @@
         const rings = el('g', { 'clip-path': 'url(#' + id + ')', fill: 'none', 'stroke-width': 40 }, s);
         el('path', { d: spine(0, N + 1), stroke: '#ffd23f', 'stroke-dasharray': '20 26' }, rings); el('path', { d: spine(0, N + 1), stroke: '#14221d', 'stroke-dasharray': '10 36', 'stroke-dashoffset': -5 }, rings);
         el('path', { d: outline, class: 'sk', fill: 'none', stroke: skin[1] }, s);
-      } else el('path', { d: spine(3, N - 6), class: 'spots', style: skin[2] === 'blotch' ? 'stroke:' + skin[1] + ';stroke-width:14;stroke-dasharray:1 31' : '' }, s);
+      } else el('path', { d: spine(3, N - 6), class: 'spots', style: skin[2] === 'blotch' || skin[2] === 'rattle' ? 'stroke:' + skin[1] + ';stroke-width:14;stroke-dasharray:1 31' : '' }, s);
+      if (skin[2] === 'rattle') {   // the rings at the end of a rattlesnake's tail
+        const e = pts[N], f = pts[N - 3], r = el('g', { transform: 'translate(' + e[0] + ' ' + e[1] + ') rotate(' + Math.atan2(e[1] - f[1], e[0] - f[0]) * 180 / Math.PI + ')' }, s);
+        [9, 8, 6.5, 5].forEach((k, i) => el('ellipse', { cx: i * 8 - 4, rx: 5.5, ry: k, class: 'ring' }, r));
+      }
       const h = el('g', { transform: 'translate(' + a.x + ' ' + a.y + ') rotate(' + Math.atan2(a.y - pts[3][1], a.x - pts[3][0]) * 180 / Math.PI + ')' }, s);
       el('path', { d: 'M28 0h14l8 -7M42 0l8 7', class: 'tongue' }, h);
       el('path', { d: 'M-24 -13C-12 -31 18 -29 29 -11C34 -4 34 4 29 11C18 29 -12 31 -24 13Z', class: 'sk', fill: skin[0], stroke: skin[1] }, h);
@@ -274,7 +289,7 @@
       const g = el('g', { class: 'tok', 'data-p': p }), b = el('g', { class: 'bob' }, g);
       const light = el('g', { class: 'light' }, b); el('circle', { r: 58, class: 'glow' }, light); el('path', { d: RAYS, class: 'rays' }, light);
       el('circle', { r: 42, class: 'pulse' }, b);
-      el('g', { class: 'ride' }, b).innerHTML = self.SPACE.RIDE;
+      el('g', { class: 'ride' }, b).innerHTML = self.ALIENS.RIDE;
       el('ellipse', { cy: 7, rx: 35, ry: 35, class: 'shade' }, b);
       el('circle', { r: 35, class: 'rim' }, b);
       el('circle', { r: 28, fill: LOOKS[pl.look].color }, b);
