@@ -19,8 +19,8 @@ android {
         applicationId = "io.github.shishiracharjee.snakeludo"
         minSdk = 24
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
 
     signingConfigs {
@@ -80,7 +80,9 @@ val site = rootProject.layout.projectDirectory.dir("..")
 val packGame = tasks.register<PackGame>("packGame") {
     root.set(site)
     game.from(site.dir("js"), site.dir("css"), site.dir("fonts"))
-    sounds.from(rootProject.fileTree("music") { include("*.mp3") })   // optional, see the README
+    // Optional, see the README. -PnoTheme leaves the theme song out, for a copy that anyone can download.
+    val noTheme = providers.gradleProperty("noTheme").isPresent
+    sounds.from(rootProject.fileTree("music") { include("*.mp3"); if (noTheme) exclude("theme.mp3") })
     page.set(rootProject.layout.projectDirectory.dir("web"))
 }
 androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(packGame, PackGame::out) }
